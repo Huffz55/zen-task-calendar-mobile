@@ -166,7 +166,6 @@ function EveningReviewContent({
   });
 
   const completionPercent = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
-  const isPerfect = totalTasks > 0 && completedTasks === totalTasks;
 
   return (
     <ModalPortal
@@ -263,15 +262,6 @@ function EveningReviewContent({
             </View>
             <Text style={[styles.progressText, { color: theme.textDim }]}>
               {t('eveningReview.progressToday', { percent: completionPercent })}
-            </Text>
-          </View>
-
-          {/* Calm Reflection */}
-          <View style={[styles.quoteBox, { backgroundColor: theme.surfaceMuted }]}>
-            <Text style={[styles.quoteText, { color: theme.text }]}>
-              {isPerfect
-                ? t('eveningReview.quotePerfect')
-                : t('eveningReview.quoteProgress')}
             </Text>
           </View>
 
@@ -375,7 +365,7 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   progressContainer: {
-    marginBottom: 16,
+    marginBottom: 20,
   },
   progressTrack: {
     height: 4,
@@ -391,17 +381,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     textAlign: 'center',
     fontVariant: ['tabular-nums'],
-  },
-  quoteBox: {
-    padding: 12,
-    borderRadius: 14,
-    marginBottom: 18,
-    alignItems: 'center',
-  },
-  quoteText: {
-    fontSize: 12,
-    textAlign: 'center',
-    lineHeight: 17,
   },
   actionBtn: {
     flexDirection: 'row',

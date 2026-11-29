@@ -1,5 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
+  Platform,
+  Pressable,
   View,
   Text,
   StyleSheet,
@@ -8,18 +10,22 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ThemeColors, withAlpha } from '../../constants/colors';
-import { hapticLight } from '../../hooks/useHaptics';
+import { hapticLight, hapticSelection } from '../../hooks/useHaptics';
 import { CloseButton } from './CloseButton';
 import { BottomSheetScrollView, SwipeableBottomSheet } from './SwipeableBottomSheet';
 import { useTranslation } from '../../i18n';
+import type { ExportDeliveryMode } from '../../services/storage/backupService';
 
 export type ExportFormat = 'json' | 'ics' | 'md';
+export type { ExportDeliveryMode };
+
+const DEFAULT_EXPORT_MODE: ExportDeliveryMode = Platform.OS === 'android' ? 'save' : 'share';
 
 interface ExportDataModalProps {
   visible: boolean;
   theme: ThemeColors;
   exportingFormat: ExportFormat | null;
-  onSelectFormat: (format: ExportFormat) => Promise<void>;
+  onSelectFormat: (format: ExportFormat, mode: ExportDeliveryMode) => Promise<void>;
   onClose: () => void;
 }
 
@@ -39,7 +45,13 @@ export function ExportDataModal({
   onClose,
 }: ExportDataModalProps) {
   const { t } = useTranslation();
+  const [deliveryMode, setDeliveryMode] = useState<ExportDeliveryMode>(DEFAULT_EXPORT_MODE);
   const isBusy = exportingFormat !== null;
+
+  const handleClose = () => {
+    setDeliveryMode(DEFAULT_EXPORT_MODE);
+    onClose();
+  };
 
   const exportOptions: ExportOptionConfig[] = [
     {
@@ -63,18 +75,79 @@ export function ExportDataModal({
     },
   ];
 
+  const deliveryModes: {
+    id: ExportDeliveryMode;
+    label: string;
+    icon: keyof typeof Ionicons.glyphMap;
+  }[] = [
+    { id: 'save', label: t('exportModal.modeSave'), icon: 'folder-outline' },
+    { id: 'share', label: t('exportModal.modeShare'), icon: 'share-outline' },
+  ];
+
   return (
-    <SwipeableBottomSheet visible={visible} onClose={onClose} theme={theme} maxHeight="80%" closeDisabled={isBusy}>
+    <SwipeableBottomSheet visible={visible} onClose={handleClose} theme={theme} maxHeight="80%" closeDisabled={isBusy}>
       <View style={styles.header}>
         <View style={styles.headerTextWrap}>
           <Text style={[styles.title, { color: theme.text }]} numberOfLines={1} maxFontSizeMultiplier={1.35}>
             {t('exportModal.title')}
           </Text>
           <Text style={[styles.subtitle, { color: theme.textDim }]} numberOfLines={1} maxFontSizeMultiplier={1.35}>
-            {t('exportModal.subtitle')}
+            {deliveryMode === 'save' ? t('exportModal.subtitleSave') : t('exportModal.subtitleShare')}
           </Text>
         </View>
         <CloseButton theme={theme} disabled={isBusy} accessibilityLabel={t('exportModal.a11yClose')} />
+      </View>
+
+      <View
+        style={[
+          styles.segmentedControl,
+          { backgroundColor: theme.surfaceMuted, borderColor: theme.border },
+        ]}
+        accessibilityRole="tablist"
+      >
+        {deliveryModes.map(modeOption => {
+          const isSelected = deliveryMode === modeOption.id;
+          return (
+            <Pressable
+              key={modeOption.id}
+              onPress={() => {
+                if (isBusy || isSelected) return;
+                hapticSelection();
+                setDeliveryMode(modeOption.id);
+              }}
+              disabled={isBusy}
+              style={({ pressed }) => [
+                styles.segmentBtn,
+                isSelected && {
+                  backgroundColor: theme.card,
+                  borderColor: theme.border,
+                },
+                { opacity: isBusy ? 0.6 : pressed ? 0.8 : 1 },
+              ]}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: isSelected, disabled: isBusy }}
+            >
+              <Ionicons
+                name={modeOption.icon}
+                size={15}
+                color={isSelected ? theme.primary : theme.textDim}
+              />
+              <Text
+                style={[
+                  styles.segmentLabel,
+                  {
+                    color: isSelected ? theme.text : theme.textDim,
+                    fontWeight: isSelected ? '600' : '500',
+                  },
+                ]}
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.3}
+              >
+                {modeOption.label}
+              </Text>
+            </Pressable>
+          );
+        })}
       </View>
 
       <BottomSheetScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
@@ -101,7 +174,7 @@ export function ExportDataModal({
                   ]}
                   onPress={() => {
                     hapticLight();
-                    void onSelectFormat(option.id);
+                    void onSelectFormat(option.id, deliveryMode);
                   }}
                   disabled={isBusy}
                   activeOpacity={0.65}
@@ -199,6 +272,31 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: 12,
     marginTop: 2,
+  },
+  segmentedControl: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 3,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    marginBottom: 14,
+    gap: 3,
+  },
+  segmentBtn: {
+    flex: 1,
+    minHeight: 40,
+    borderRadius: 11,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'transparent',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+  },
+  segmentLabel: {
+    fontSize: 13,
+    letterSpacing: -0.1,
   },
   scrollContent: {
     paddingBottom: 10,

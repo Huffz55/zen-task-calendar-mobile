@@ -13,8 +13,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ThemeColors, withAlpha } from '../../constants/colors';
 import { Task } from '../../types';
 import { Ionicons } from '@expo/vector-icons';
-import { hapticLight, hapticSelection, setGlobalHapticsEnabled } from '../../hooks/useHaptics';
-import { defaultBackupService } from '../../services/storage/backupService';
+import { hapticLight, hapticSelection, hapticSuccess, setGlobalHapticsEnabled } from '../../hooks/useHaptics';
+import {
+  defaultBackupService,
+  type ExportDeliveryMode,
+  type ExportResult,
+} from '../../services/storage/backupService';
 import { defaultNotificationService } from '../../services/notifications/notificationService';
 import {
   isSoundEffectsEnabled,
@@ -48,7 +52,7 @@ interface SettingsModalProps {
   onChangeEveningTime?: (nextTime: string) => Promise<void>;
   onClose: () => void;
   onOpenThemeModal?: () => void;
-  onExportBackup: () => Promise<void>;
+  onExportBackup: (mode?: ExportDeliveryMode) => Promise<ExportResult>;
   onImportBackup: () => Promise<void>;
   onClearAllData?: () => Promise<void>;
   onShowToast: (msg: string) => void;
@@ -196,20 +200,29 @@ export function SettingsModal({
     );
   };
 
-  const handleSelectExportFormat = async (format: ExportFormat) => {
+  const handleSelectExportFormat = async (format: ExportFormat, mode: ExportDeliveryMode) => {
     if (exportingFormat !== null) return;
     setExportingFormat(format);
     try {
+      let result: ExportResult;
       if (format === 'json') {
-        await onExportBackup();
+        result = await onExportBackup(mode);
       } else if (format === 'ics') {
-        await defaultBackupService.exportICS(tasks);
-        onShowToast(t('settings.toasts.exportIcsOk'));
+        result = await defaultBackupService.exportICS(tasks, mode);
+        if (result === 'saved') {
+          hapticSuccess();
+          onShowToast(t('settings.toasts.exportSaved'));
+        }
       } else {
-        await defaultBackupService.exportMarkdown(tasks);
-        onShowToast(t('settings.toasts.exportMdOk'));
+        result = await defaultBackupService.exportMarkdown(tasks, mode);
+        if (result === 'saved') {
+          hapticSuccess();
+          onShowToast(t('settings.toasts.exportSaved'));
+        }
       }
-      setIsExportModalOpen(false);
+      if (result !== 'cancelled') {
+        setIsExportModalOpen(false);
+      }
     } catch {
       if (format === 'ics') {
         onShowToast(t('settings.toasts.exportIcsErr'));
@@ -672,6 +685,7 @@ export function SettingsModal({
         visible={isPrivacyOpen}
         theme={theme}
         onClose={() => setIsPrivacyOpen(false)}
+        onShowToast={onShowToast}
       />
 
       <TimePickerModal

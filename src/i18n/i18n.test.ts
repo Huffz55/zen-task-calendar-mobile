@@ -108,5 +108,11 @@ describe('i18n', () => {
     expect(tr.focus.boxBreathingSub).toBe('3 dakikalık odak molası');
     expect(tr.settings.hapticFeedback).toBe('Titreşim');
     expect(tr.settings.completionChime).toBe('Bitiş Sesi');
+    expect(en.focus.focusingOnTarget).toBe('CURRENT TASK');
+    expect(tr.focus.focusingOnTarget).toBe('AKTİF GÖREV');
+    expect(en.sync.statusActive).toBe('Active');
+    expect(tr.sync.statusActive).toBe('Aktif');
+    expect(en.exportModal.modeSave).toBe('Save to Device');
+    expect(tr.exportModal.modeSave).toBe('Cihaza Kaydet');
   });
 });

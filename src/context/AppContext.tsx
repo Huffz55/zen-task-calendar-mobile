@@ -16,7 +16,11 @@ import {
 } from '../services/notifications/reminderScheduler';
 import { createTaskReminderCoordinator } from '../services/notifications/taskReminderScheduler';
 import { pauseAudioForBackground, playBambooTap, resumeAudioFromBackground } from '../services/audio/audioService';
-import { defaultBackupService } from '../services/storage/backupService';
+import {
+  defaultBackupService,
+  type ExportDeliveryMode,
+  type ExportResult,
+} from '../services/storage/backupService';
 import { validateCustomTag, safeJsonParse, sanitizeText } from '../services/validation/validator';
 
 import { useTasks } from '../hooks/useTasks';
@@ -65,7 +69,7 @@ interface AppContextValue {
   setIsSettingsModalOpen: (open: boolean) => void;
   isSyncModalOpen: boolean;
   setIsSyncModalOpen: (open: boolean) => void;
-  handleExportBackup: () => Promise<void>;
+  handleExportBackup: (mode?: ExportDeliveryMode) => Promise<ExportResult>;
   handleImportBackup: () => Promise<void>;
   handleClearAllData: () => Promise<void>;
 
@@ -777,27 +781,33 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, [rolloverOverdueTasks, todayStr, language, showToast]);
 
-  const handleExportBackup = useCallback(async () => {
-    try {
-      const success = await defaultBackupService.exportBackup(tasks, lists);
-      if (success) {
+  const handleExportBackup = useCallback(
+    async (mode: ExportDeliveryMode = 'share'): Promise<ExportResult> => {
+      try {
+        const result = await defaultBackupService.exportBackup(tasks, lists, mode);
+        if (result === 'saved') {
+          hapticSuccess();
+          showToast({
+            type: 'success',
+            title: translate(language, 'toasts.exportSavedTitle'),
+            message: translate(language, 'toasts.backupSavedMessage', {
+              tasks: tasks.length,
+              lists: lists.length,
+            }),
+          });
+        }
+        return result;
+      } catch {
         showToast({
-          type: 'success',
-          title: translate(language, 'toasts.backupExportedTitle'),
-          message: translate(language, 'toasts.backupExportedMessage', {
-            tasks: tasks.length,
-            lists: lists.length,
-          }),
+          type: 'error',
+          title: translate(language, 'toasts.backupErrorTitle'),
+          message: translate(language, 'toasts.backupErrorMessage'),
         });
+        return 'cancelled';
       }
-    } catch {
-      showToast({
-        type: 'error',
-        title: translate(language, 'toasts.backupErrorTitle'),
-        message: translate(language, 'toasts.backupErrorMessage'),
-      });
-    }
-  }, [tasks, lists, language, showToast]);
+    },
+    [tasks, lists, language, showToast]
+  );
 
   const handleImportBackup = useCallback(async () => {
     try {

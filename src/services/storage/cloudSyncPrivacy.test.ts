@@ -428,12 +428,20 @@ describe('Cloud Sync Privacy Isolation & Full Data Erasure', () => {
     expect(en.privacy.exportBody).toContain('Firebase');
     expect(tr.privacy.exportBody).toContain('Tüm Verileri Sil');
     expect(tr.privacy.exportBody).toContain('Firebase');
-    expect(en.privacy.contactBody).toContain(supportEmail);
-    expect(tr.privacy.contactBody).toContain(supportEmail);
+    expect(en.privacy.changesTitle).toBe('Changes to This Policy');
+    expect(en.privacy.changesBody).toMatch(/update/i);
+    expect(tr.privacy.changesTitle).toBe('Politika Değişiklikleri');
+    expect(tr.privacy.changesBody).toMatch(/güncellen/i);
+    expect(en.privacy.contactEmail).toBe(supportEmail);
+    expect(tr.privacy.contactEmail).toBe(supportEmail);
     expect(JSON.stringify(en.privacy)).not.toMatch(placeholderPattern);
     expect(JSON.stringify(tr.privacy)).not.toMatch(placeholderPattern);
 
-    // Markdown and GitHub Pages privacy policy documents match branding, developer, and email
+    // Cloud Sync UI copy does not expose Firebase branding
+    expect(JSON.stringify(en.sync)).not.toMatch(/firebase/i);
+    expect(JSON.stringify(tr.sync)).not.toMatch(/firebase/i);
+
+    // Markdown and GitHub Pages privacy policy documents match branding, developer, email, and policy updates clause
     const privacyMarkdown = readFileSync(new URL('../../../PRIVACY_POLICY.md', import.meta.url), 'utf8');
     const privacyHtml = readFileSync(new URL('../../../docs/privacy-policy.html', import.meta.url), 'utf8');
 
@@ -443,7 +451,10 @@ describe('Cloud Sync Privacy Isolation & Full Data Erasure', () => {
       expect(doc).toContain(supportEmail);
       expect(doc).toContain('Clear All Data');
       expect(doc).toContain('Tüm Verileri Sil');
+      expect(doc).toContain('Changes to This Policy');
+      expect(doc).toContain('Politika Değişiklikleri');
       expect(doc).not.toMatch(placeholderPattern);
     }
+    expect(privacyHtml).toContain(`mailto:${supportEmail}`);
   });
 });

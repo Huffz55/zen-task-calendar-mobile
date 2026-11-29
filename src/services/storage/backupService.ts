@@ -1,4 +1,4 @@
-import { File, Paths } from 'expo-file-system';
+import { Directory, File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
 import { format } from 'date-fns';
@@ -14,58 +14,114 @@ import {
 import { generateICSContent, generateMarkdownContent } from '../../utils/zenExport';
 import { getActiveLanguage, translate } from '../../i18n';
 
+export type ExportDeliveryMode = 'save' | 'share';
+export type ExportResult = 'saved' | 'shared' | 'cancelled';
+
+export function isPickerCancelledError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const candidate = error as { code?: unknown; message?: unknown; name?: unknown };
+  const text = [candidate.code, candidate.name, candidate.message]
+    .filter((part): part is string => typeof part === 'string')
+    .join(' ');
+  return /cancel/i.test(text);
+}
+
+interface ExportFileParams {
+  content: string;
+  filename: string;
+  mimeType: string;
+  dialogTitle: string;
+  uti: string;
+  mode: ExportDeliveryMode;
+}
+
 class BackupService {
-  async exportICS(tasks: Task[]): Promise<boolean> {
+  private async deliverExportFile({
+    content,
+    filename,
+    mimeType,
+    dialogTitle,
+    uti,
+    mode,
+  }: ExportFileParams): Promise<ExportResult> {
+    if (mode === 'save') {
+      let directory: Directory;
+      try {
+        directory = await Directory.pickDirectoryAsync();
+      } catch (err) {
+        if (isPickerCancelledError(err)) {
+          return 'cancelled';
+        }
+        throw err;
+      }
+
+      if (!directory) {
+        return 'cancelled';
+      }
+
+      const targetFile = directory.createFile(filename, mimeType);
+      targetFile.write(content);
+      return 'saved';
+    }
+
+    const file = new File(Paths.cache, filename);
+    file.create({ overwrite: true });
+    file.write(content);
+
+    const isAvailable = await Sharing.isAvailableAsync();
+    if (!isAvailable) {
+      throw new Error('Sharing is not available on this device');
+    }
+
+    await Sharing.shareAsync(file.uri, {
+      mimeType,
+      dialogTitle,
+      UTI: uti,
+    });
+    return 'shared';
+  }
+
+  async exportICS(tasks: Task[], mode: ExportDeliveryMode = 'share'): Promise<ExportResult> {
     try {
       const icsStr = generateICSContent(tasks);
       const filename = `kanso_calendar_${format(new Date(), 'yyyyMMdd_HHmmss')}.ics`;
-      const file = new File(Paths.cache, filename);
-
-      file.create({ overwrite: true });
-      file.write(icsStr);
-
-      const isAvailable = await Sharing.isAvailableAsync();
-      if (isAvailable) {
-        await Sharing.shareAsync(file.uri, {
-          mimeType: 'text/calendar',
-          dialogTitle: translate(getActiveLanguage(), 'exportModal.shareIcsTitle'),
-          UTI: 'public.calendar',
-        });
-        return true;
-      }
-      return false;
+      return await this.deliverExportFile({
+        content: icsStr,
+        filename,
+        mimeType: 'text/calendar',
+        dialogTitle: translate(getActiveLanguage(), 'exportModal.shareIcsTitle'),
+        uti: 'public.calendar',
+        mode,
+      });
     } catch (e) {
       if (__DEV__) console.warn('Failed to export ICS', e);
       throw e;
     }
   }
 
-  async exportMarkdown(tasks: Task[]): Promise<boolean> {
+  async exportMarkdown(tasks: Task[], mode: ExportDeliveryMode = 'share'): Promise<ExportResult> {
     try {
       const mdStr = generateMarkdownContent(tasks);
-      const filename = `kanso_tasks_obsidian_${format(new Date(), 'yyyyMMdd_HHmmss')}.md`;
-      const file = new File(Paths.cache, filename);
-
-      file.create({ overwrite: true });
-      file.write(mdStr);
-
-      const isAvailable = await Sharing.isAvailableAsync();
-      if (isAvailable) {
-        await Sharing.shareAsync(file.uri, {
-          mimeType: 'text/markdown',
-          dialogTitle: translate(getActiveLanguage(), 'exportModal.shareMdTitle'),
-          UTI: 'net.daringfireball.markdown',
-        });
-        return true;
-      }
-      return false;
+      const filename = `kanso_tasks_${format(new Date(), 'yyyyMMdd_HHmmss')}.md`;
+      return await this.deliverExportFile({
+        content: mdStr,
+        filename,
+        mimeType: 'text/markdown',
+        dialogTitle: translate(getActiveLanguage(), 'exportModal.shareMdTitle'),
+        uti: 'net.daringfireball.markdown',
+        mode,
+      });
     } catch (e) {
       if (__DEV__) console.warn('Failed to export Markdown', e);
       throw e;
     }
   }
 
-  async exportBackup(tasks: Task[], lists: CustomList[]): Promise<boolean> {
+  async exportBackup(
+    tasks: Task[],
+    lists: CustomList[],
+    mode: ExportDeliveryMode = 'share'
+  ): Promise<ExportResult> {
     try {
       const payload: BackupPayload = {
         tasks,
@@ -76,21 +132,14 @@ class BackupService {
 
       const jsonStr = JSON.stringify(payload, null, 2);
       const filename = `kanso_backup_${format(new Date(), 'yyyyMMdd_HHmmss')}.json`;
-      const file = new File(Paths.cache, filename);
-
-      file.create({ overwrite: true });
-      file.write(jsonStr);
-
-      const isAvailable = await Sharing.isAvailableAsync();
-      if (isAvailable) {
-        await Sharing.shareAsync(file.uri, {
-          mimeType: 'application/json',
-          dialogTitle: translate(getActiveLanguage(), 'exportModal.shareBackupTitle'),
-          UTI: 'public.json',
-        });
-        return true;
-      }
-      return false;
+      return await this.deliverExportFile({
+        content: jsonStr,
+        filename,
+        mimeType: 'application/json',
+        dialogTitle: translate(getActiveLanguage(), 'exportModal.shareBackupTitle'),
+        uti: 'public.json',
+        mode,
+      });
     } catch (e) {
       if (__DEV__) console.warn('Failed to export backup', e);
       throw e;

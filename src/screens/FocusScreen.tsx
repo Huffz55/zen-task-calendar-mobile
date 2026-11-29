@@ -91,7 +91,7 @@ export function FocusScreen({
         {activeFocusTask && (
           <View style={[styles.targetBanner, { backgroundColor: theme.primaryLight, borderColor: theme.primary }]}>
             <View style={styles.targetBannerLeft}>
-              <Ionicons name="locate-outline" size={20} color={theme.primary} />
+              <Ionicons name="radio-button-on-outline" size={18} color={theme.primary} />
               <View style={styles.targetTexts}>
                 <Text style={[styles.targetSubtitle, { color: theme.primary }]} maxFontSizeMultiplier={1.35}>
                   {t('focus.focusingOnTarget')}

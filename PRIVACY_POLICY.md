@@ -1,6 +1,6 @@
 # Privacy Policy — Kanso / Gizlilik Politikası — Kanso
 
-**Effective Date / Yürürlük Tarihi:** 2026-11-22  
+**Effective Date / Yürürlük Tarihi:** 2026-11-30  
 **Application / Uygulama:** Kanso  
 **Developer / Geliştirici:** Huffz
 
@@ -36,11 +36,11 @@ Kanso asks only for permissions tied to features you choose to use:
 * **Audio Settings / Vibration:** Used for bundled ambient focus sounds and optional haptics. Kanso never accesses your microphone or records audio.
 * **Internet Access:** Used only when you turn on optional Cloud Sync or check for app updates via Expo Updates.
 
-### 4. No Ads, Analytics, or External Fonts
+### 4. No Ads or Tracking
 
 * We never sell, rent, or share your data with third parties or data brokers.
 * Kanso includes no ad SDKs, no third-party analytics or telemetry libraries (such as Google Analytics, Firebase Analytics, Sentry, Amplitude, or Mixpanel), and no crash or behavior trackers.
-* Kanso does not download external web fonts (such as Google Fonts); all icons and fonts are bundled locally or provided by your operating system.
+* Kanso loads all icons and fonts directly from the app or your operating system rather than fetching them from third-party servers.
 
 ### 5. Export & Permanent Deletion
 
@@ -54,7 +54,11 @@ Kanso asks only for permissions tied to features you choose to use:
 
 Kanso is not aimed at children under 13 and does not knowingly collect personal information from anyone.
 
-### 7. Contact
+### 7. Changes to This Policy
+
+We may update this Privacy Policy as Kanso evolves. When we make changes, we will update the effective date at the top of this policy. Any significant changes will be announced through an app update or on our privacy policy page.
+
+### 8. Contact
 
 Questions about Kanso's privacy practices or data deletion? Write to:
 
@@ -92,11 +96,11 @@ Kanso yalnızca kullandığın özelliklerin gerektirdiği izinleri ister:
 * **Ses Ayarları / Titreşim:** Uygulama içindeki ortam seslerini çalmak ve isteğe bağlı titreşim vermek için kullanılır. Mikrofon erişimi veya ses kaydı yoktur.
 * **İnternet Erişimi:** Yalnızca isteğe bağlı Bulut Eşitlemeyi açtığında veya Expo Updates üzerinden uygulama güncellemelerini denetlerken kullanılır.
 
-### 4. Reklam, Analitik ve Dış Font Yok
+### 4. Reklam ve Takip Yok
 
 * Verilerin üçüncü taraflara satılmaz, kiralanmaz ve paylaşılmaz.
 * Kanso’da reklam SDK’ları, üçüncü taraf analitik veya telemetri kütüphaneleri (Google Analytics, Firebase Analytics, Sentry, Amplitude, Mixpanel vb.) ya da davranış izleme araçları bulunmaz.
-* Kanso internetten harici yazı tipi (ör. Google Fonts) indirmez; tüm simge ve yazı tipleri uygulama içinde yer alır veya işletim sisteminden gelir.
+* Tüm simgeler ve yazı tipleri uygulama içinde yer alır veya işletim sisteminden gelir; dış sunuculardan indirilmez.
 
 ### 5. Dışa Aktarma ve Kalıcı Silme
 
@@ -110,7 +114,11 @@ Kanso yalnızca kullandığın özelliklerin gerektirdiği izinleri ister:
 
 Kanso 13 yaş altındaki çocuklara yönelik değildir ve bilerek kimseden kişisel bilgi toplamaz.
 
-### 7. İletişim
+### 7. Politika Değişiklikleri
+
+Kanso geliştikçe bu Gizlilik Politikası zaman zaman güncellenebilir. Güncelleme yapıldığında bu sayfanın üstündeki yürürlük tarihi yenilenir; önemli değişiklikler uygulama güncellemesi veya gizlilik politikası sayfası üzerinden duyurulur.
+
+### 8. İletişim
 
 **Kanso** gizlilik politikası, KVKK/GDPR kapsamındaki hakların veya veri silme taleplerin için iletişim adresi:
 
