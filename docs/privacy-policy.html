@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Privacy Policy and Data Deletion information for Kanso by Huffz (English & Türkçe).">
+  <title>Kanso — Privacy Policy / Gizlilik Politikası</title>
+  <style>
+    :root {
+      --canvas: #f2f7f3;
+      --surface: #ffffff;
+      --surface-muted: #edf5ee;
+      --border: #dbeade;
+      --ink: #193022;
+      --ink-muted: #4b6154;
+      --primary: #357848;
+      --primary-hover: #275c36;
+      --primary-light: #ebf6ee;
+      --on-primary: #ffffff;
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --radius-pill: 999px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --canvas: #0f1d15;
+        --surface: #16281e;
+        --surface-muted: #1c3226;
+        --border: #284535;
+        --ink: #eef5f0;
+        --ink-muted: #a8bfb0;
+        --primary: #6bc484;
+        --primary-hover: #83d499;
+        --primary-light: rgba(107, 196, 132, 0.14);
+        --on-primary: #0f1d15;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
+      background-color: var(--canvas);
+      color: var(--ink);
+      line-height: 1.65;
+      font-size: 16px;
+    }
+
+    .container {
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 28px 18px 56px;
+    }
+
+    header.hero {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 28px 24px;
+      margin-bottom: 20px;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--primary-light);
+      color: var(--primary);
+      font-weight: 700;
+      font-size: 0.85rem;
+      letter-spacing: 0.02em;
+      padding: 6px 12px;
+      border-radius: var(--radius-pill);
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(1.5rem, 4vw, 2rem);
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      margin: 0 0 18px;
+      color: var(--ink-muted);
+      font-size: 0.98rem;
+    }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .meta-item {
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+    }
+
+    .meta-label {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--ink-muted);
+      margin-bottom: 2px;
+    }
+
+    .meta-value {
+      font-weight: 600;
+      font-size: 0.95rem;
+      word-break: break-word;
+    }
+
+    nav.quick-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .nav-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 0 16px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border);
+      background: var(--surface-muted);
+      color: var(--ink);
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.92rem;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .nav-pill:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .nav-pill.primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: var(--on-primary);
+    }
+
+    .nav-pill.primary:hover {
+      background: var(--primary-hover);
+      border-color: var(--primary-hover);
+      color: var(--on-primary);
+    }
+
+    a {
+      color: var(--primary);
+      text-underline-offset: 3px;
+    }
+
+    a:hover {
+      color: var(--primary-hover);
+    }
+
+    a:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+      border-radius: 4px;
+    }
+
+    section.policy-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 26px 24px;
+      margin-bottom: 20px;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding-bottom: 14px;
+      margin-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 1.35rem;
+      letter-spacing: -0.015em;
+    }
+
+    .lang-tag {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--primary);
+      background: var(--primary-light);
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+    }
+
+    h3 {
+      margin: 22px 0 8px;
+      font-size: 1.06rem;
+      color: var(--ink);
+    }
+
+    p {
+      margin: 0 0 12px;
+    }
+
+    ul, ol {
+      margin: 0 0 14px;
+      padding-left: 22px;
+    }
+
+    li {
+      margin-bottom: 8px;
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.88em;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+
+    .callout {
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--primary);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+      margin: 16px 0 0;
+    }
+
+    .callout p:last-child {
+      margin-bottom: 0;
+    }
+
+    footer {
+      text-align: center;
+      color: var(--ink-muted);
+      font-size: 0.88rem;
+      padding-top: 8px;
+    }
+
+    @media (max-width: 520px) {
+      .container {
+        padding: 16px 12px 40px;
+      }
+
+      header.hero,
+      section.policy-card {
+        padding: 20px 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header class="hero">
+      <div class="brand-row">
+        <span class="badge">Kanso • by Huffz</span>
+        <span class="meta-label">Effective Date / Yürürlük Tarihi: 2026-11-22</span>
+      </div>
+      <h1>Privacy Policy / Gizlilik Politikası</h1>
+      <p class="subtitle">
+        Local-first tasks, checklists, notes, and focus timer. Your data stays on your device by default.
+        <br>
+        Cihaz öncelikli görevler, kontrol listeleri, notlar ve odak sayacı. Verilerin varsayılan olarak cihazında kalır.
+      </p>
+
+      <div class="meta-grid">
+        <div class="meta-item">
+          <span class="meta-label">Application / Uygulama</span>
+          <span class="meta-value">Kanso</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Developer / Geliştirici</span>
+          <span class="meta-value">Huffz</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Support &amp; Data Deletion / Destek ve Veri Silme</span>
+          <span class="meta-value">
+            <a href="mailto:huffz.dev@gmail.com">huffz.dev@gmail.com</a>
+          </span>
+        </div>
+      </div>
+
+      <nav class="quick-nav" aria-label="Language and section navigation">
+        <a class="nav-pill primary" href="#english">English</a>
+        <a class="nav-pill" href="#turkce">Türkçe</a>
+        <a class="nav-pill" href="#data-deletion">Data Deletion / Veri Silme</a>
+      </nav>
+    </header>
+
+    <section id="english" class="policy-card" lang="en">
+      <div class="section-header">
+        <h2>English</h2>
+        <span class="lang-tag">EN</span>
+      </div>
+
+      <p>
+        <strong>Kanso</strong> (developed by <strong>Huffz</strong>) keeps your tasks, checklists, notes, and focus history on your phone by default.
+      </p>
+
+      <h3>1. What Stays on Your Device</h3>
+      <p>Kanso works offline and saves your data locally on your device:</p>
+      <ul>
+        <li><strong>Tasks &amp; Notes:</strong> Task titles, notes, subtasks, dates, recurrence rules, tags, and completion status.</li>
+        <li><strong>Lists &amp; Organization:</strong> Checklists, list items, custom tags, and folder names.</li>
+        <li><strong>Focus History:</strong> Focus timer session lengths, timestamps, and linked task titles.</li>
+        <li><strong>Preferences &amp; Local Reminders:</strong> Theme, language, sound and haptic settings, plus local morning, evening, and task reminder schedules.</li>
+      </ul>
+      <p>
+        On Android, automated system cloud and ADB backups of local app storage are turned off (<code>android:allowBackup="false"</code>).
+      </p>
+
+      <h3>2. Optional Cloud Sync (Off by Default)</h3>
+      <ul>
+        <li><strong>Off Until You Turn It On:</strong> Cloud Sync starts disabled. Kanso does not start Firebase or send anything in the background unless you explicitly turn on Cloud Sync or pair another device inside <strong>Cloud Sync</strong>.</li>
+        <li><strong>How It Works:</strong> When you enable Cloud Sync, your tasks, lists, and focus sessions sync over encrypted <strong>HTTPS</strong> using <strong>Google Firebase Cloud Firestore</strong>, a random pairing key (<code>ZEN-XXXX-XXXX</code>), and <strong>Firebase Anonymous Authentication</strong>.</li>
+        <li><strong>No Account or Personal Info:</strong> Kanso never asks for your name, email address, phone number, location, contacts, or advertising ID.</li>
+        <li><strong>Hardware Key Storage:</strong> Your pairing key is saved in your device’s secure hardware storage (<strong>Android Keystore / iOS Keychain</strong>). You can turn off Cloud Sync anytime from the Cloud Sync panel and go back to local-only without losing local data.</li>
+      </ul>
+
+      <h3>3. Permissions</h3>
+      <p>Kanso asks only for permissions tied to features you choose to use:</p>
+      <ul>
+        <li><strong>Notifications (Optional):</strong> Used only when you turn on Morning Plan, Evening Summary, task reminders, or Focus Timer completion alerts.</li>
+        <li><strong>Audio Settings / Vibration:</strong> Used for bundled ambient focus sounds and optional haptics. Kanso never accesses your microphone or records audio.</li>
+        <li><strong>Internet Access:</strong> Used only when you turn on optional Cloud Sync or check for app updates via Expo Updates.</li>
+      </ul>
+
+      <h3>4. No Ads, Analytics, or External Fonts</h3>
+      <ul>
+        <li>We never sell, rent, or share your data with third parties or data brokers.</li>
+        <li>Kanso includes no ad SDKs, no third-party analytics or telemetry libraries (such as Google Analytics, Firebase Analytics, Sentry, Amplitude, or Mixpanel), and no crash or behavior trackers.</li>
+        <li>Kanso does not download external web fonts (such as Google Fonts); all icons and fonts are bundled locally or provided by your operating system.</li>
+      </ul>
+
+      <h3 id="data-deletion">5. Export &amp; Permanent Data Deletion</h3>
+      <ul>
+        <li><strong>Export Anytime:</strong> Export your tasks and checklists as <code>.json</code>, <code>.ics</code>, or <code>.md</code> from <strong>Settings → Export Data</strong>.</li>
+        <li><strong>Delete Everything Permanently In-App:</strong> Open <strong>Settings → Clear All Data</strong> inside Kanso to erase your workspace for good. This action:
+          <ol>
+            <li>Immediately closes any active Cloud Sync listeners and cancels pending sync writes.</li>
+            <li>Permanently deletes your synced workspace documents (<code>_tasks</code>, <code>_lists</code>, <code>_focus</code>) from <strong>Google Firebase Cloud Firestore</strong> if Cloud Sync was used.</li>
+            <li>Permanently wipes all local tasks, checklists, focus sessions, custom tags, custom folders, scheduled reminders, and your hardware-stored pairing key, returning the app to local-only mode.</li>
+          </ol>
+        </li>
+      </ul>
+
+      <h3>6. Children's Privacy</h3>
+      <p>
+        Kanso is not aimed at children under 13 and does not knowingly collect personal information from anyone.
+      </p>
+
+      <h3>7. Contact &amp; Deletion Requests</h3>
+      <div class="callout">
+        <p>
+          <strong>Developer:</strong> Huffz<br>
+          <strong>Support &amp; Data Deletion Email:</strong> <a href="mailto:huffz.dev@gmail.com">huffz.dev@gmail.com</a>
+        </p>
+        <p>
+          Have questions about Kanso's privacy practices, or need help permanently deleting a synced workspace (if you no longer have access to the device, include your <code>ZEN-XXXX-XXXX</code> pairing key)? Email us at <a href="mailto:huffz.dev@gmail.com">huffz.dev@gmail.com</a>.
+        </p>
+      </div>
+    </section>
+
+    <section id="turkce" class="policy-card" lang="tr">
+      <div class="section-header">
+        <h2>Türkçe (Aydınlatma Metni)</h2>
+        <span class="lang-tag">TR</span>
+      </div>
+
+      <p>
+        <strong>Kanso</strong> (<strong>Huffz</strong> tarafından geliştirilmiştir), görevlerini, kontrol listelerini, notlarını ve odak geçmişini varsayılan olarak kendi telefonunda tutar.
+      </p>
+
+      <h3>1. Cihazında Kalan Veriler</h3>
+      <p><strong>Kanso</strong>, çevrimdışı çalışır ve tüm verilerini doğrudan cihazında saklar:</p>
+      <ul>
+        <li><strong>Görevler ve Notlar:</strong> Görev başlıkları, notlar, alt adımlar, tarihler, tekrar kuralları, etiketler ve tamamlanma durumu.</li>
+        <li><strong>Listeler ve Klasörler:</strong> Kontrol listeleri, liste maddeleri, özel etiketler ve klasör adları.</li>
+        <li><strong>Odak Geçmişi:</strong> Odak sayacı oturum süreleri, tarih/saat kayıtları ve bağlı görev başlıkları.</li>
+        <li><strong>Tercihler ve Yerel Hatırlatıcılar:</strong> Tema, dil, ses/titreşim tercihleri ile yerel sabah, akşam ve görev hatırlatıcı saatleri.</li>
+      </ul>
+      <p>
+        Android cihazlarda uygulama verilerinin otomatik sistem ve ADB yedeklemesi kapalıdır (<code>android:allowBackup="false"</code>).
+      </p>
+
+      <h3>2. İsteğe Bağlı Bulut Eşitleme (Varsayılan Olarak Kapalı)</h3>
+      <ul>
+        <li><strong>Açmadıkça Çalışmaz:</strong> Bulut Eşitleme kapalı başlar. Sen <strong>Bulut Eşitleme</strong> ekranından açmadıkça ya da başka bir cihaz bağlamadıkça Kanso arka planda Firebase başlatmaz ve dış sunuculara hiçbir veri göndermez.</li>
+        <li><strong>Nasıl Eşitlenir:</strong> Eşitlemeyi açtığında görevlerin, listelerin ve odak oturumların şifreli <strong>HTTPS</strong> üzerinden, rastgele üretilen bir eşleştirme anahtarı (<code>ZEN-XXXX-XXXX</code>) ve <strong>Firebase Anonim Kimlik Doğrulama</strong> ile <strong>Google Firebase Cloud Firestore</strong> üzerinde eşitlenir.</li>
+        <li><strong>Kişisel Bilgi İstenmez:</strong> Kanso ad, soyad, e-posta, telefon numarası, konum, rehber veya reklam kimliği istemez ve toplamaz.</li>
+        <li><strong>Güvenli Anahtar Saklama:</strong> Eşleştirme anahtarın cihazının donanım destekli güvenli deposunda (<strong>Android Keystore / iOS Keychain</strong>) tutulur. İstediğin an Bulut Eşitlemeyi kapatıp yerel verilerini kaybetmeden yalnızca cihaz içi kullanıma dönebilirsin.</li>
+      </ul>
+
+      <h3>3. İzinler</h3>
+      <p>Kanso yalnızca kullandığın özelliklerin gerektirdiği izinleri ister:</p>
+      <ul>
+        <li><strong>Bildirimler (İsteğe Bağlı):</strong> Yalnızca sen Sabah Planı, Akşam Özeti, görev hatırlatıcısı veya Odak bitiş uyarısını açtığında kullanılır.</li>
+        <li><strong>Ses Ayarları / Titreşim:</strong> Uygulama içindeki ortam seslerini çalmak ve isteğe bağlı titreşim vermek için kullanılır. Mikrofon erişimi veya ses kaydı yoktur.</li>
+        <li><strong>İnternet Erişimi:</strong> Yalnızca isteğe bağlı Bulut Eşitlemeyi açtığında veya Expo Updates üzerinden uygulama güncellemelerini denetlerken kullanılır.</li>
+      </ul>
+
+      <h3>4. Reklam, Analitik ve Dış Font Yok</h3>
+      <ul>
+        <li>Verilerin üçüncü taraflara satılmaz, kiralanmaz ve paylaşılmaz.</li>
+        <li>Kanso’da reklam SDK’ları, üçüncü taraf analitik veya telemetri kütüphaneleri (Google Analytics, Firebase Analytics, Sentry, Amplitude, Mixpanel vb.) ya da davranış izleme araçları bulunmaz.</li>
+        <li>Kanso internetten harici yazı tipi (ör. Google Fonts) indirmez; tüm simge ve yazı tipleri uygulama içinde yer alır veya işletim sisteminden gelir.</li>
+      </ul>
+
+      <h3 id="veri-silme">5. Dışa Aktarma ve Kalıcı Veri Silme</h3>
+      <ul>
+        <li><strong>İstediğin Zaman Dışa Aktar:</strong> Görevlerini ve listelerini <strong>Ayarlar → Verileri Dışa Aktar</strong> bölümünden <code>.json</code>, <code>.ics</code> veya <code>.md</code> olarak dışa aktarabilirsin.</li>
+        <li><strong>Uygulama İçinden Her Şeyi Kalıcı Olarak Sil:</strong> Uygulama içinde <strong>Ayarlar → Tüm Verileri Sil</strong> seçeneğine dokunarak tüm verilerini kalıcı olarak temizleyebilirsin. Bu işlem:
+          <ol>
+            <li>Aktif tüm Bulut Eşitleme dinleyicilerini anında kapatır ve bekleyen gönderimleri iptal eder.</li>
+            <li>Daha önce Bulut Eşitleme kullanıldıysa <strong>Google Firebase Cloud Firestore</strong> üzerindeki çalışma alanı kayıtlarını (<code>_tasks</code>, <code>_lists</code>, <code>_focus</code>) kalıcı olarak siler.</li>
+            <li>Cihazdaki tüm görevleri, listeleri, odak geçmişini, özel etiket ve klasörleri, zamanlanmış bildirimleri ve güvenli depodaki eşleştirme anahtarını kalıcı olarak temizler; uygulamayı yeniden yalnızca cihaz içi moda geçirir.</li>
+          </ol>
+        </li>
+      </ul>
+
+      <h3>6. Çocukların Gizliliği</h3>
+      <p>
+        Kanso 13 yaş altındaki çocuklara yönelik değildir ve bilerek kimseden kişisel bilgi toplamaz.
+      </p>
+
+      <h3>7. İletişim ve Veri Silme Talepleri</h3>
+      <div class="callout">
+        <p>
+          <strong>Geliştirici:</strong> Huffz<br>
+          <strong>Destek ve Veri Silme E-postası:</strong> <a href="mailto:huffz.dev@gmail.com">huffz.dev@gmail.com</a>
+        </p>
+        <p>
+          <strong>Kanso</strong> gizlilik politikası, KVKK/GDPR kapsamındaki hakların veya veri silme taleplerin için (cihazına erişimin yoksa <code>ZEN-XXXX-XXXX</code> eşleştirme anahtarınla birlikte) <a href="mailto:huffz.dev@gmail.com">huffz.dev@gmail.com</a> adresine yazabilirsin.
+        </p>
+      </div>
+    </section>
+
+    <footer>
+      <p>© 2026 Huffz • Kanso • <a href="mailto:huffz.dev@gmail.com">huffz.dev@gmail.com</a></p>
+    </footer>
+  </main>
+</body>
+</html>

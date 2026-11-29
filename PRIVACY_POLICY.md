@@ -1,7 +1,8 @@
 # Privacy Policy — Kanso / Gizlilik Politikası — Kanso
 
 **Effective Date / Yürürlük Tarihi:** 2026-11-22  
-**Application / Uygulama:** Kanso
+**Application / Uygulama:** Kanso  
+**Developer / Geliştirici:** Huffz
 
 ---
 
@@ -57,7 +58,7 @@ Kanso is not aimed at children under 13 and does not knowingly collect personal 
 
 Questions about Kanso's privacy practices or data deletion? Write to:
 
-* **Support Email:** `[REPLACE_WITH_SUPPORT_EMAIL@example.com]` *(Replace this placeholder with your active support email before store publication.)*
+* **Support Email:** [huffz.dev@gmail.com](mailto:huffz.dev@gmail.com)
 
 ---
 
@@ -113,4 +114,4 @@ Kanso 13 yaş altındaki çocuklara yönelik değildir ve bilerek kimseden kişi
 
 **Kanso** gizlilik politikası, KVKK/GDPR kapsamındaki hakların veya veri silme taleplerin için iletişim adresi:
 
-* **Destek E-postası:** `[DESTEK_EPOSTA_ADRESINIZ@ornek.com]` *(Mağaza yayını öncesinde bu yer tutucuyu aktif destek e-posta adresinizle değiştirin.)*
+* **Destek E-postası:** [huffz.dev@gmail.com](mailto:huffz.dev@gmail.com)

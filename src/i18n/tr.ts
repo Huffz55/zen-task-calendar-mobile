@@ -354,7 +354,7 @@ export const tr: TranslationDictionary = {
     exportTitle: 'Dışa Aktarma ve Kalıcı Silme',
     exportBody: 'Ayarlar → Verileri Dışa Aktar menüsünden verilerini istediğin zaman JSON, ICS veya Markdown olarak alabilirsin. Her şeyi kalıcı olarak temizlemek için Ayarlar → Tüm Verileri Sil seçeneğini kullanabilirsin; bu işlem cihazındaki tüm yerel verileri, hatırlatıcıları, eşleştirme anahtarını ve varsa Google Firebase Cloud Firestore üzerindeki kayıtları kalıcı olarak siler.',
     contactTitle: 'İletişim',
-    contactBody: 'Kanso gizliliği veya veri silme talepleri için bize yazabilirsin: [DESTEK_EPOSTA_ADRESINIZ@ornek.com]',
+    contactBody: 'Kanso gizliliği veya veri silme talepleri için bize yazabilirsin: huffz.dev@gmail.com',
   },
   themes: {
     modalTitle: 'Renk Paleti',

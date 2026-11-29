@@ -352,7 +352,7 @@ export const en = {
     exportTitle: 'Export & Permanent Deletion',
     exportBody: 'You can export everything as JSON, ICS, or Markdown from Settings → Export Data. To wipe your workspace for good, open Settings → Clear All Data — this permanently removes all local data, scheduled reminders, your pairing key, and any synced records in Google Firebase Cloud Firestore.',
     contactTitle: 'Contact',
-    contactBody: 'Questions or deletion requests for Kanso? Write to: [REPLACE_WITH_SUPPORT_EMAIL@example.com]',
+    contactBody: 'Questions or deletion requests for Kanso? Write to: huffz.dev@gmail.com',
   },
   themes: {
     modalTitle: 'Color Palette',

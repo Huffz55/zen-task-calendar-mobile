@@ -1,3 +1,5 @@
+/// <reference types="node" />
+import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 (globalThis as Record<string, unknown>).__DEV__ = false;
@@ -418,12 +420,30 @@ describe('Cloud Sync Privacy Isolation & Full Data Erasure', () => {
     expect(tr.privacy.subtitle).toContain('Kanso');
     expect(tr.privacy.localBody).toContain('Kanso');
 
-    // Clear deletion and prominent support email placeholder
+    // Clear deletion and verified developer support email (no placeholders remaining)
+    const supportEmail = 'huffz.dev@gmail.com';
+    const placeholderPattern = /REPLACE_WITH_SUPPORT_EMAIL|DESTEK_EPOSTA_ADRESINIZ|example\.com|ornek\.com/i;
+
     expect(en.privacy.exportBody).toContain('Clear All Data');
     expect(en.privacy.exportBody).toContain('Firebase');
     expect(tr.privacy.exportBody).toContain('Tüm Verileri Sil');
     expect(tr.privacy.exportBody).toContain('Firebase');
-    expect(en.privacy.contactBody).toContain('[REPLACE_WITH_SUPPORT_EMAIL@example.com]');
-    expect(tr.privacy.contactBody).toContain('[DESTEK_EPOSTA_ADRESINIZ@ornek.com]');
+    expect(en.privacy.contactBody).toContain(supportEmail);
+    expect(tr.privacy.contactBody).toContain(supportEmail);
+    expect(JSON.stringify(en.privacy)).not.toMatch(placeholderPattern);
+    expect(JSON.stringify(tr.privacy)).not.toMatch(placeholderPattern);
+
+    // Markdown and GitHub Pages privacy policy documents match branding, developer, and email
+    const privacyMarkdown = readFileSync(new URL('../../../PRIVACY_POLICY.md', import.meta.url), 'utf8');
+    const privacyHtml = readFileSync(new URL('../../../docs/privacy-policy.html', import.meta.url), 'utf8');
+
+    for (const doc of [privacyMarkdown, privacyHtml]) {
+      expect(doc).toContain('Kanso');
+      expect(doc).toContain('Huffz');
+      expect(doc).toContain(supportEmail);
+      expect(doc).toContain('Clear All Data');
+      expect(doc).toContain('Tüm Verileri Sil');
+      expect(doc).not.toMatch(placeholderPattern);
+    }
   });
 });
