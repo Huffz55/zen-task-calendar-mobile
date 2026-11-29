@@ -1,5 +1,5 @@
 import { memo, useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, TextInput, Animated } from 'react-native';
+import { Alert, View, Text, StyleSheet, TouchableOpacity, TextInput, Animated } from 'react-native';
 import { CustomList } from '../../types';
 import { ThemeColors } from '../../constants/colors';
 import { router } from 'expo-router';
@@ -58,6 +58,29 @@ export const ListCard = memo(function ListCard({
     hapticLight();
     onAddItem(list.id, newItemText.trim());
     setNewItemText('');
+  };
+
+  const handleDeletePress = () => {
+    hapticWarning();
+    if (totalItems === 0) {
+      onDeleteList(list.id);
+      return;
+    }
+    Alert.alert(
+      t('lists.deleteConfirmTitle'),
+      t(totalItems === 1 ? 'lists.deleteConfirmOne' : 'lists.deleteConfirmOther', {
+        title: list.title,
+        count: totalItems,
+      }),
+      [
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text: t('common.delete'),
+          style: 'destructive',
+          onPress: () => onDeleteList(list.id),
+        },
+      ]
+    );
   };
 
   const translateY = enterAnim.interpolate({
@@ -134,10 +157,7 @@ export const ListCard = memo(function ListCard({
           </TouchableOpacity>
 
           <TouchableOpacity
-            onPress={() => {
-              hapticWarning();
-              onDeleteList(list.id);
-            }}
+            onPress={handleDeletePress}
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             style={{ padding: 4 }}
             accessibilityRole="button"

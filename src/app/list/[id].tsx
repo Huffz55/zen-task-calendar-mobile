@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  Alert,
   View,
   Text,
   StyleSheet,
@@ -63,6 +64,33 @@ export default function ListDetailRoute() {
     setNewItemText('');
   };
 
+  const handleDeletePress = () => {
+    hapticWarning();
+    if (totalCount === 0) {
+      handleDeleteList(list.id);
+      router.back();
+      return;
+    }
+    Alert.alert(
+      t('lists.deleteConfirmTitle'),
+      t(totalCount === 1 ? 'lists.deleteConfirmOne' : 'lists.deleteConfirmOther', {
+        title: list.title,
+        count: totalCount,
+      }),
+      [
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text: t('common.delete'),
+          style: 'destructive',
+          onPress: () => {
+            handleDeleteList(list.id);
+            router.back();
+          },
+        },
+      ]
+    );
+  };
+
   const safeBottomPadding = Math.max(insets.bottom, 20) + 28;
 
   return (
@@ -96,11 +124,7 @@ export default function ListDetailRoute() {
 
         <TouchableOpacity
           style={[styles.headerBtn, { backgroundColor: theme.surfaceElevated, borderColor: theme.border }]}
-          onPress={() => {
-            hapticWarning();
-            handleDeleteList(list.id);
-            router.back();
-          }}
+          onPress={handleDeletePress}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           accessibilityRole="button"
           accessibilityLabel={t('lists.a11yDeleteList')}

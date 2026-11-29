@@ -169,7 +169,7 @@ function RootLayoutContent() {
         onExportBackup={handleExportBackup}
         onImportBackup={handleImportBackup}
         onClearAllData={handleClearAllData}
-        onShowToast={msg => showToast({ message: msg, type: 'info' })}
+        onShowToast={(msg, type = 'info') => showToast({ message: msg, type })}
       />
     </View>
   );

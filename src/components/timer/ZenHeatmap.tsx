@@ -38,22 +38,22 @@ export const ZenHeatmap = memo(function ZenHeatmap({ theme, days }: ZenHeatmapPr
     }
   };
 
-  const selectedDateLabel = selectedDay
-    ? (() => {
-        const parsed = parseISO(selectedDay.dateStr);
-        return isValid(parsed)
-          ? format(parsed, t('dates.shortDate'), { locale: dateLocale })
-          : selectedDay.dateStr;
-      })()
-    : '';
+  const formatDateText = (dateStr: string) => {
+    const parsed = parseISO(dateStr);
+    return isValid(parsed)
+      ? format(parsed, t('dates.shortDate'), { locale: dateLocale })
+      : dateStr;
+  };
 
-  const selectedValueLabel = selectedDay
-    ? selectedDay.seconds <= 0
+  const formatFocusValue = (seconds: number) =>
+    seconds <= 0
       ? t('focus.heatmapNoFocus')
       : t('focus.heatmapFocusValue', {
-          duration: formatDurationCompact(selectedDay.seconds, language),
-        })
-    : '';
+          duration: formatDurationCompact(seconds, language),
+        });
+
+  const selectedDateLabel = selectedDay ? formatDateText(selectedDay.dateStr) : '';
+  const selectedValueLabel = selectedDay ? formatFocusValue(selectedDay.seconds) : '';
 
   return (
     <View style={[styles.container, { backgroundColor: theme.surface, borderColor: theme.border }]}>
@@ -107,6 +107,9 @@ export const ZenHeatmap = memo(function ZenHeatmap({ theme, days }: ZenHeatmapPr
                     }}
                     activeOpacity={0.75}
                     hitSlop={{ top: 3, bottom: 3, left: 3, right: 3 }}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: isSelected }}
+                    accessibilityLabel={`${formatDateText(day.dateStr)}, ${formatFocusValue(day.seconds)}`}
                   />
                 );
               })}

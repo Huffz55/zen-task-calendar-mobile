@@ -163,8 +163,12 @@ function SyncModalBody({
         message: t('sync.toasts.copiedMessage'),
       });
     } catch {
-      setCopied(true);
-      scheduleResetCopied();
+      hapticWarning();
+      onShowToast({
+        type: 'error',
+        title: t('sync.errors.copyFailedTitle'),
+        message: t('sync.errors.copyFailed'),
+      });
     }
   };
 
@@ -372,7 +376,9 @@ function SyncModalBody({
                     style={[styles.unlinkBtn, { backgroundColor: theme.danger }]}
                     onPress={handleGenerateNewKey}
                   >
-                    <Text style={styles.unlinkBtnText}>{t('sync.newKeyButton')}</Text>
+                    <Text style={[styles.unlinkBtnText, { color: theme.onDanger }]}>
+                      {t('sync.newKeyButton')}
+                    </Text>
                   </TouchableOpacity>
                 </View>
               </View>

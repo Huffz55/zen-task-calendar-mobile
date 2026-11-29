@@ -287,7 +287,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const addCustomTag = useCallback((label: string, color: string): TaskTag | null => {
     const cleanLabel = sanitizeText(label, 24).replace(/[\r\n]/g, '');
     const id = normalizeTagId(cleanLabel);
-    const cleanColor = /^#[0-9a-fA-F]{6}$/.test(color.trim()) ? color.trim() : '#f43f5e';
+    const cleanColor = /^#[0-9a-fA-F]{6}$/.test(color.trim()) ? color.trim() : '#357848';
     if (!cleanLabel || !id) return null;
     if (id in TAGS) return id as BuiltinTaskTag;
 
@@ -425,6 +425,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     },
     [recordFocusSession, activeFocusTask, addTaskFocusTime, language, showToast]
   );
+
+  const handleTimerFinishTooShort = useCallback(() => {
+    showToast({
+      type: 'info',
+      message: translate(language, 'focus.sessionTooShort'),
+    });
+  }, [language, showToast]);
 
   const startTaskFocus = useCallback((task: { id: string; title: string }) => {
     setCompletedFocusTaskId(null);
@@ -1034,6 +1041,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       <AppContext.Provider value={appValue}>
         <TimerProvider
           onTimerComplete={handleTimerComplete}
+          onFinishTooShort={handleTimerFinishTooShort}
           onActiveSessionChange={setHasActiveTimerSession}
           activeFocusTask={activeFocusTask}
           onRestoreFocusTask={setActiveFocusTask}
@@ -1048,6 +1056,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
 function TimerProvider({
   onTimerComplete,
+  onFinishTooShort,
   onActiveSessionChange,
   activeFocusTask,
   onRestoreFocusTask,
@@ -1055,6 +1064,7 @@ function TimerProvider({
   children,
 }: {
   onTimerComplete: (durationSeconds: number, restoredTask?: { id: string; title: string } | null) => void;
+  onFinishTooShort: () => void;
   onActiveSessionChange: (active: boolean) => void;
   activeFocusTask: { id: string; title: string } | null;
   onRestoreFocusTask: (task: { id: string; title: string } | null) => void;
@@ -1074,6 +1084,7 @@ function TimerProvider({
   } = useZenTimer(DEFAULT_FOCUS_MINUTES, onTimerComplete, {
     activeFocusTask,
     onRestoreFocusTask,
+    onFinishTooShort,
     resetSignal,
   });
 

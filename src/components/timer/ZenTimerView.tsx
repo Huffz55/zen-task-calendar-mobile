@@ -187,7 +187,14 @@ export function ZenTimerView({
         {/* Log / Finish Session early button */}
         {(isTimerRunning || timeLeft < initialTime) && onFinishEarly ? (
           <TouchableOpacity
-            style={[styles.secondaryBtn, { backgroundColor: theme.primaryLight, borderColor: theme.primary }]}
+            style={[
+              styles.secondaryBtn,
+              {
+                backgroundColor: theme.primaryLight,
+                borderColor: theme.primary,
+                opacity: initialTime - timeLeft < 10 ? 0.5 : 1,
+              },
+            ]}
             onPress={() => {
               hapticMedium();
               onFinishEarly();

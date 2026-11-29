@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ThemeColors } from '../../constants/colors';
+import { ThemeColors, withAlpha } from '../../constants/colors';
 import { Ionicons } from '@expo/vector-icons';
 import { hapticLight } from '../../hooks/useHaptics';
 import { useTranslation } from '../../i18n';
@@ -131,7 +131,15 @@ export const Header = memo(function Header({
           accessibilityRole="button"
           accessibilityLabel={t('header.a11yChangeTheme')}
         >
-          <Text style={styles.themeIcon}>{theme.icon}</Text>
+          <View
+            style={[
+              styles.themeDot,
+              {
+                backgroundColor: theme.primary,
+                borderColor: withAlpha(theme.text, 0.16),
+              },
+            ]}
+          />
           <Ionicons name="color-palette-outline" size={16} color={theme.primary} />
         </TouchableOpacity>
       </View>
@@ -187,14 +195,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     minHeight: 32,
-    gap: 3,
-    paddingHorizontal: 8,
+    gap: 5,
+    paddingHorizontal: 9,
     paddingVertical: 5,
     borderRadius: 16,
     borderWidth: 1,
   },
-  themeIcon: {
-    fontSize: 13,
+  themeDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    borderWidth: 1,
   },
   rightActions: {
     flexDirection: 'row',

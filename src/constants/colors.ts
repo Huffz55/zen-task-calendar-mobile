@@ -22,6 +22,7 @@ export interface ThemeColors {
   success: string;
   warning: string;
   danger: string;
+  onDanger: string;
   tabBar: string;
   tabBarBorder: string;
 }
@@ -49,6 +50,7 @@ export const THEMES: Record<AppTheme, ThemeColors> = {
     success: '#0f766e',
     warning: '#b45309',
     danger: '#dc2626',
+    onDanger: '#ffffff',
     tabBar: 'rgba(255, 255, 255, 0.95)',
     tabBarBorder: '#dbeade',
   },
@@ -74,6 +76,7 @@ export const THEMES: Record<AppTheme, ThemeColors> = {
     success: '#0f766e',
     warning: '#b45309',
     danger: '#dc2626',
+    onDanger: '#ffffff',
     tabBar: 'rgba(255, 255, 255, 0.95)',
     tabBarBorder: '#fce7f3',
   },
@@ -99,6 +102,7 @@ export const THEMES: Record<AppTheme, ThemeColors> = {
     success: '#0f766e',
     warning: '#b45309',
     danger: '#dc2626',
+    onDanger: '#ffffff',
     tabBar: 'rgba(255, 255, 255, 0.95)',
     tabBarBorder: '#d6e6f2',
   },
@@ -124,6 +128,7 @@ export const THEMES: Record<AppTheme, ThemeColors> = {
     success: '#34d399',
     warning: '#fbbf24',
     danger: '#f87171',
+    onDanger: '#120d1d',
     tabBar: 'rgba(26, 24, 36, 0.95)',
     tabBarBorder: '#2e293f',
   },

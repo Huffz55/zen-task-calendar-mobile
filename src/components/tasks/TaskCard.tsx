@@ -9,7 +9,8 @@ import {
   PanResponder,
   Linking,
 } from 'react-native';
-import { CustomTag, DailyTask } from '../../types';
+import * as Clipboard from 'expo-clipboard';
+import { AppToast, CustomTag, DailyTask } from '../../types';
 import { ThemeColors } from '../../constants/colors';
 import { resolveTagConfig } from '../../constants/tags';
 import { Ionicons } from '@expo/vector-icons';
@@ -110,6 +111,7 @@ interface TaskCardProps {
   onDeferTask?: (taskId: string) => void;
   onToggleSubtask?: (taskId: string, subtaskId: string) => void;
   onStartFocus?: (task: { id: string; title: string }) => void;
+  onShowToast?: (toast: AppToast) => void;
 }
 
 export const TaskCard = memo(function TaskCard({
@@ -123,6 +125,7 @@ export const TaskCard = memo(function TaskCard({
   onDeferTask,
   onToggleSubtask,
   onStartFocus,
+  onShowToast,
 }: TaskCardProps) {
   const { t, language } = useTranslation();
   const reducedMotion = useReducedMotion();
@@ -450,7 +453,21 @@ export const TaskCard = memo(function TaskCard({
                   onPress={(e) => {
                     e.stopPropagation();
                     hapticLight();
-                    Linking.openURL(linkInfo.url).catch(() => {});
+                    Linking.openURL(linkInfo.url).catch(async () => {
+                      hapticWarning();
+                      try {
+                        await Clipboard.setStringAsync(linkInfo.url);
+                        onShowToast?.({
+                          type: 'warning',
+                          message: t('tasks.linkCopiedFallback'),
+                        });
+                      } catch {
+                        onShowToast?.({
+                          type: 'error',
+                          message: t('tasks.linkOpenFailed'),
+                        });
+                      }
+                    });
                   }}
                   activeOpacity={0.7}
                   hitSlop={{ top: 12, bottom: 12, left: 6, right: 6 }}

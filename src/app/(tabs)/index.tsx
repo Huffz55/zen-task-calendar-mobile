@@ -90,6 +90,7 @@ export default function TodayRoute() {
       onDeleteFuture={handleFutureDelete}
       onToggleSubtask={toggleSubtask}
       onStartFocus={startTaskFocus}
+      onShowToast={showToast}
       onOpenThemeModal={handleOpenThemeModal}
       onOpenSettingsModal={handleOpenSettingsModal}
       onOpenSyncModal={handleOpenSyncModal}

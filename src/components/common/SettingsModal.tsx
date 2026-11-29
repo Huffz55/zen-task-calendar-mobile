@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ThemeColors, withAlpha } from '../../constants/colors';
-import { Task } from '../../types';
+import { AppToast, Task } from '../../types';
 import { Ionicons } from '@expo/vector-icons';
 import { hapticLight, hapticSelection, hapticSuccess, setGlobalHapticsEnabled } from '../../hooks/useHaptics';
 import {
@@ -55,7 +55,7 @@ interface SettingsModalProps {
   onExportBackup: (mode?: ExportDeliveryMode) => Promise<ExportResult>;
   onImportBackup: () => Promise<void>;
   onClearAllData?: () => Promise<void>;
-  onShowToast: (msg: string) => void;
+  onShowToast: (msg: string, type?: AppToast['type']) => void;
 }
 
 const SETTINGS_HAPTIC_KEY = '@noteapp_setting_haptic';
@@ -147,10 +147,13 @@ export function SettingsModal({
     }
     const ok = await onToggleMorningBriefing(enabled);
     if (enabled && !ok) {
-      onShowToast(t('settings.toasts.notificationPermissionDenied'));
+      onShowToast(t('settings.toasts.notificationPermissionDenied'), 'warning');
       return;
     }
-    onShowToast(t(enabled ? 'settings.toasts.morningOn' : 'settings.toasts.morningOff', { time: morningTime }));
+    onShowToast(
+      t(enabled ? 'settings.toasts.morningOn' : 'settings.toasts.morningOff', { time: morningTime }),
+      enabled ? 'success' : 'info'
+    );
   };
 
   const handleToggleEvening = async (enabled: boolean) => {
@@ -161,10 +164,13 @@ export function SettingsModal({
     }
     const ok = await onToggleEveningReview(enabled);
     if (enabled && !ok) {
-      onShowToast(t('settings.toasts.notificationPermissionDenied'));
+      onShowToast(t('settings.toasts.notificationPermissionDenied'), 'warning');
       return;
     }
-    onShowToast(t(enabled ? 'settings.toasts.eveningOn' : 'settings.toasts.eveningOff', { time: eveningTime }));
+    onShowToast(
+      t(enabled ? 'settings.toasts.eveningOn' : 'settings.toasts.eveningOff', { time: eveningTime }),
+      enabled ? 'success' : 'info'
+    );
   };
 
   const handleToggleHaptics = async (enabled: boolean) => {
@@ -211,13 +217,13 @@ export function SettingsModal({
         result = await defaultBackupService.exportICS(tasks, mode);
         if (result === 'saved') {
           hapticSuccess();
-          onShowToast(t('settings.toasts.exportSaved'));
+          onShowToast(t('settings.toasts.exportSaved'), 'success');
         }
       } else {
         result = await defaultBackupService.exportMarkdown(tasks, mode);
         if (result === 'saved') {
           hapticSuccess();
-          onShowToast(t('settings.toasts.exportSaved'));
+          onShowToast(t('settings.toasts.exportSaved'), 'success');
         }
       }
       if (result !== 'cancelled') {
@@ -225,11 +231,11 @@ export function SettingsModal({
       }
     } catch {
       if (format === 'ics') {
-        onShowToast(t('settings.toasts.exportIcsErr'));
+        onShowToast(t('settings.toasts.exportIcsErr'), 'error');
       } else if (format === 'md') {
-        onShowToast(t('settings.toasts.exportMdErr'));
+        onShowToast(t('settings.toasts.exportMdErr'), 'error');
       } else {
-        onShowToast(t('settings.toasts.exportBackupErr'));
+        onShowToast(t('settings.toasts.exportBackupErr'), 'error');
       }
     } finally {
       setExportingFormat(null);
@@ -705,11 +711,11 @@ export function SettingsModal({
         onConfirm={(nextTime) => {
           if (editingTimeTarget === 'evening') {
             void onChangeEveningTime?.(nextTime).then(() => {
-              onShowToast(t('settings.toasts.eveningTimeUpdated', { time: nextTime }));
+              onShowToast(t('settings.toasts.eveningTimeUpdated', { time: nextTime }), 'success');
             });
           } else if (editingTimeTarget === 'morning') {
             void onChangeMorningTime?.(nextTime).then(() => {
-              onShowToast(t('settings.toasts.morningTimeUpdated', { time: nextTime }));
+              onShowToast(t('settings.toasts.morningTimeUpdated', { time: nextTime }), 'success');
             });
           }
         }}

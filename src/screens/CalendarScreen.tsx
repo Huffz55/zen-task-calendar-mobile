@@ -9,7 +9,7 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
-import { CustomTag, DailyTask, RecurrenceType, TaskTag, Subtask } from '../types';
+import { AppToast, CustomTag, DailyTask, RecurrenceType, TaskTag, Subtask } from '../types';
 import { ThemeColors } from '../constants/colors';
 import { Header } from '../components/common/Header';
 import { CalendarGrid } from '../components/calendar/CalendarGrid';
@@ -58,11 +58,14 @@ interface CalendarScreenProps {
     reminderTime?: string | null,
     recurrence?: RecurrenceType
   ) => void;
+  onTogglePin?: (taskId: string) => void;
+  onDeferTask?: (taskId: string, currentDateStr: string) => void;
   onDeleteSingle: (taskId: string) => void;
   onDeleteInstance: (taskId: string, dateStr: string) => void;
   onDeleteFuture: (taskId: string, dateStr: string) => void;
   onToggleSubtask?: (taskId: string, subtaskId: string) => void;
   onStartFocus?: (task: { id: string; title: string }) => void;
+  onShowToast?: (toast: AppToast) => void;
   onOpenThemeModal: () => void;
   onOpenSettingsModal?: () => void;
   onOpenSyncModal?: () => void;
@@ -80,11 +83,14 @@ export function CalendarScreen({
   onToggleTask,
   onAddTask,
   onEditTask,
+  onTogglePin,
+  onDeferTask,
   onDeleteSingle,
   onDeleteInstance,
   onDeleteFuture,
   onToggleSubtask,
   onStartFocus,
+  onShowToast,
   onOpenThemeModal,
   onOpenSettingsModal,
   onOpenSyncModal,
@@ -127,6 +133,13 @@ export function CalendarScreen({
       onSelectDate(date);
     },
     [onSelectDate]
+  );
+
+  const handleDeferForDate = useCallback(
+    (taskId: string) => {
+      onDeferTask?.(taskId, selectedDateStr);
+    },
+    [onDeferTask, selectedDateStr]
   );
 
   const handleDeleteRequest = useCallback((t: DailyTask) => {
@@ -240,8 +253,11 @@ export function CalendarScreen({
                   onToggle={onToggleTask}
                   onDelete={handleDeleteRequest}
                   onEdit={handleEditRequest}
+                  onTogglePin={onTogglePin}
+                  onDeferTask={onDeferTask ? handleDeferForDate : undefined}
                   onToggleSubtask={onToggleSubtask}
                   onStartFocus={onStartFocus}
+                  onShowToast={onShowToast}
                 />
               ))
             ) : (

@@ -12,8 +12,9 @@ import { BuiltinTaskTag, RecurrenceType, TaskTag, Subtask } from '../../types';
 import { ThemeColors, withAlpha } from '../../constants/colors';
 import { TAGS, CUSTOM_TAG_COLORS, resolveTagConfig } from '../../constants/tags';
 import { Ionicons } from '@expo/vector-icons';
-import { hapticLight, hapticSelection, hapticSuccess } from '../../hooks/useHaptics';
+import { hapticLight, hapticSelection, hapticSuccess, hapticWarning } from '../../hooks/useHaptics';
 import { playWaterDrop, playBambooTap } from '../../services/audio/audioService';
+import { defaultNotificationService } from '../../services/notifications/notificationService';
 import { animateLayout, springLayout } from '../../utils/animations';
 import { CloseButton } from '../common/CloseButton';
 import { BottomSheetScrollView, SwipeableBottomSheet, useBottomSheetClose } from '../common/SwipeableBottomSheet';
@@ -80,7 +81,7 @@ function AddTaskForm({
     React.SetStateAction<'tag' | 'time' | 'subtasks' | 'repeat' | 'reminder' | null>
   >;
 }) {
-  const { customTags, addCustomTag } = useApp();
+  const { customTags, addCustomTag, showToast } = useApp();
   const { t, language, dateLocale } = useTranslation();
   const sheetClose = useBottomSheetClose();
   const [title, setTitle] = useState('');
@@ -128,9 +129,26 @@ function AddTaskForm({
     setSubtasks(prev => prev.filter(s => s.id !== id));
   };
 
+  const ensureReminderPermission = async (requestIfMissing: boolean) => {
+    if (!defaultNotificationService.isSupported) return;
+    const alreadyGranted = await defaultNotificationService.hasPermission();
+    if (alreadyGranted) return;
+    const granted = requestIfMissing
+      ? await defaultNotificationService.requestPermissions()
+      : false;
+    if (!granted) {
+      hapticWarning();
+      showToast({
+        type: 'warning',
+        message: t('settings.toasts.notificationPermissionDenied'),
+      });
+    }
+  };
+
   const handleSave = () => {
     if (isSubmittingRef.current || !title.trim()) return;
     isSubmittingRef.current = true;
+    const savedReminderTime = reminderTime;
     playWaterDrop();
     hapticSuccess();
     onAddTask(
@@ -142,8 +160,11 @@ function AddTaskForm({
       estimatedMinutes,
       isPinned,
       notes.trim() || undefined,
-      reminderTime
+      savedReminderTime
     );
+    if (savedReminderTime) {
+      void ensureReminderPermission(false);
+    }
     setTitle('');
     setNotes('');
     setTag(undefined);
@@ -367,6 +388,7 @@ function AddTaskForm({
             onPress={() => {
               hapticSelection();
               animateLayout();
+              const isEnabling = activeSection !== 'reminder' && !reminderTime;
               setActiveSection(prev => {
                 const next = prev === 'reminder' ? null : 'reminder';
                 if (next === 'reminder') {
@@ -374,6 +396,9 @@ function AddTaskForm({
                 }
                 return next;
               });
+              if (isEnabling) {
+                void ensureReminderPermission(true);
+              }
             }}
             accessibilityRole="button"
             accessibilityLabel={t('tasks.a11yReminderTime')}
@@ -526,6 +551,11 @@ function AddTaskForm({
                             setNewTagColor(c.color);
                           }}
                           hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: newTagColor === c.color }}
+                          accessibilityLabel={t('tasks.a11ySelectTagColor', {
+                            color: t(`tasks.tagColors.${c.name}`),
+                          })}
                         />
                       ))}
                     </View>
@@ -669,6 +699,8 @@ function AddTaskForm({
                         <TouchableOpacity
                           onPress={() => handleRemoveSubtask(s.id)}
                           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                          accessibilityRole="button"
+                          accessibilityLabel={t('tasks.a11yRemoveSubtask', { title: s.title })}
                         >
                           <Ionicons name="close-circle" size={16} color={theme.textDim} />
                         </TouchableOpacity>

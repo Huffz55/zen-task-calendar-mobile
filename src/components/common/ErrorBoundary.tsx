@@ -1,7 +1,26 @@
 import { Component, ErrorInfo, ReactNode } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { Appearance, View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { getActiveLanguage, translate } from '../../i18n';
+
+const BOUNDARY_PALETTE = {
+  light: {
+    background: '#f2f7f3',
+    iconBg: '#ebf6ee',
+    primary: '#357848',
+    onPrimary: '#ffffff',
+    title: '#193022',
+    body: '#526b5c',
+  },
+  dark: {
+    background: '#0f1d15',
+    iconBg: '#1c3226',
+    primary: '#6bc484',
+    onPrimary: '#0f1d15',
+    title: '#eef5f0',
+    body: '#a8bfb0',
+  },
+} as const;
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -38,17 +57,25 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   render() {
     if (this.state.hasError) {
       const lang = getActiveLanguage();
+      const palette = Appearance.getColorScheme() === 'dark' ? BOUNDARY_PALETTE.dark : BOUNDARY_PALETTE.light;
       return (
-        <View style={styles.container}>
-          <View style={styles.iconCircle}>
-            <Ionicons name="shield-checkmark-outline" size={32} color="#f43f5e" />
+        <View style={[styles.container, { backgroundColor: palette.background }]}>
+          <View style={[styles.iconCircle, { backgroundColor: palette.iconBg }]}>
+            <Ionicons name="shield-checkmark-outline" size={32} color={palette.primary} />
           </View>
-          <Text style={styles.title}>{translate(lang, 'errors.boundaryTitle')}</Text>
-          <Text style={styles.body}>
+          <Text style={[styles.title, { color: palette.title }]}>{translate(lang, 'errors.boundaryTitle')}</Text>
+          <Text style={[styles.body, { color: palette.body }]}>
             {translate(lang, 'errors.boundaryBody')}
           </Text>
-          <TouchableOpacity style={styles.button} onPress={this.handleRecover} activeOpacity={0.85}>
-            <Text style={styles.buttonText}>{translate(lang, 'errors.boundaryAction')}</Text>
+          <TouchableOpacity
+            style={[styles.button, { backgroundColor: palette.primary }]}
+            onPress={this.handleRecover}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+          >
+            <Text style={[styles.buttonText, { color: palette.onPrimary }]}>
+              {translate(lang, 'errors.boundaryAction')}
+            </Text>
           </TouchableOpacity>
         </View>
       );
@@ -61,7 +88,6 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff7fa',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 32,
@@ -70,7 +96,6 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: '#ffe4ef',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 18,
@@ -78,25 +103,21 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 20,
     fontWeight: '700',
-    color: '#1f2937',
     marginBottom: 8,
     textAlign: 'center',
   },
   body: {
     fontSize: 14,
-    color: '#6b7280',
     textAlign: 'center',
     lineHeight: 20,
     marginBottom: 24,
   },
   button: {
-    backgroundColor: '#f43f5e',
     paddingHorizontal: 24,
     paddingVertical: 12,
     borderRadius: 16,
   },
   buttonText: {
-    color: '#ffffff',
     fontSize: 15,
     fontWeight: '700',
   },

@@ -65,7 +65,7 @@ class MobileNotificationService implements INotificationService {
         name: translate(lang, 'notifications.channelGeneralName'),
         importance: Notifications.AndroidImportance.MAX,
         vibrationPattern: [0, 250, 250, 250],
-        lightColor: '#fb7185',
+        lightColor: '#357848',
       });
 
       await Notifications.setNotificationChannelAsync('zen-focus', {
@@ -73,7 +73,7 @@ class MobileNotificationService implements INotificationService {
         importance: Notifications.AndroidImportance.HIGH,
         sound: 'default',
         vibrationPattern: [0, 350, 200, 350],
-        lightColor: '#f43f5e',
+        lightColor: '#357848',
       });
 
       this.hasInitializedChannels = true;
@@ -290,6 +290,8 @@ class MobileNotificationService implements INotificationService {
     await this.cancelByIdentifierAndType('daily-summary', 'daily-summary', [
       en.notifications.morningTitle,
       tr.notifications.morningTitle,
+      'Daily Kanso Plan',
+      'Günlük Kanso Planı',
     ]);
   }
 
@@ -297,6 +299,8 @@ class MobileNotificationService implements INotificationService {
     await this.cancelByIdentifierAndType('evening-winddown', 'evening-winddown', [
       en.notifications.eveningTitle,
       tr.notifications.eveningTitle,
+      'Evening Wind-Down',
+      'Akşam Değerlendirmesi',
     ]);
   }
 

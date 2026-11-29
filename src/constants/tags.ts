@@ -14,13 +14,20 @@ interface TagConfig {
   bgDark: string;
 }
 
-export const CUSTOM_TAG_COLORS: { color: string; bgLight: string; bgDark: string }[] = [
-  { color: '#6366f1', bgLight: '#eef2ff', bgDark: '#1e1b4b' },
-  { color: '#0d9488', bgLight: '#f0fdfa', bgDark: '#134e4a' },
-  { color: '#0284c7', bgLight: '#e0f2fe', bgDark: '#0c4a6e' },
-  { color: '#7c3aed', bgLight: '#f5f3ff', bgDark: '#2e1065' },
-  { color: '#db2777', bgLight: '#fdf2f8', bgDark: '#500724' },
-  { color: '#ea580c', bgLight: '#fff7ed', bgDark: '#431407' },
+export type CustomTagColorName = 'indigo' | 'teal' | 'sky' | 'violet' | 'rose' | 'orange';
+
+export const CUSTOM_TAG_COLORS: {
+  name: CustomTagColorName;
+  color: string;
+  bgLight: string;
+  bgDark: string;
+}[] = [
+  { name: 'indigo', color: '#6366f1', bgLight: '#eef2ff', bgDark: '#1e1b4b' },
+  { name: 'teal', color: '#0d9488', bgLight: '#f0fdfa', bgDark: '#134e4a' },
+  { name: 'sky', color: '#0284c7', bgLight: '#e0f2fe', bgDark: '#0c4a6e' },
+  { name: 'violet', color: '#7c3aed', bgLight: '#f5f3ff', bgDark: '#2e1065' },
+  { name: 'rose', color: '#db2777', bgLight: '#fdf2f8', bgDark: '#500724' },
+  { name: 'orange', color: '#ea580c', bgLight: '#fff7ed', bgDark: '#431407' },
 ];
 
 export const TAGS: Record<BuiltinTaskTag, TagConfig> = {

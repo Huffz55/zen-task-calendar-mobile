@@ -87,7 +87,7 @@ export function generateMarkdownContent(tasks: Task[]): string {
   const sortedDates = Array.from(tasksByDate.keys()).sort();
   const lines: string[] = [
     '# Kanso Notes & Tasks Export',
-    `*Exported on ${new Date().toISOString().split('T')[0]} - Obsidian & Local-first Ready*`,
+    `*Exported from Kanso on ${new Date().toISOString().split('T')[0]}*`,
     '',
   ];
 

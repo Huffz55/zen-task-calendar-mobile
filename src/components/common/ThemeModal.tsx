@@ -76,7 +76,22 @@ function ThemeModalBody({
               accessibilityLabel={t('themes.a11ySelectTheme', { name: localizedName })}
             >
               <View style={styles.optionLeft}>
-                <Text style={styles.optionIcon}>{item.icon}</Text>
+                <View
+                  style={[
+                    styles.optionSwatchBadge,
+                    {
+                      backgroundColor: item.background,
+                      borderColor: item.border,
+                    },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.optionSwatchInnerDot,
+                      { backgroundColor: item.primary },
+                    ]}
+                  />
+                </View>
                 <Text
                   style={[styles.optionName, { color: theme.text }]}
                   numberOfLines={1}
@@ -159,8 +174,18 @@ const styles = StyleSheet.create({
     flex: 1,
     marginRight: 10,
   },
-  optionIcon: {
-    fontSize: 22,
+  optionSwatchBadge: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  optionSwatchInnerDot: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
   },
   optionName: {
     fontSize: 15,

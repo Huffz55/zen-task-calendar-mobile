@@ -9,6 +9,7 @@ import {
 import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
 import { ThemeColors } from '../../constants/colors';
+import { AppToast } from '../../types';
 import { hapticLight, hapticSuccess } from '../../hooks/useHaptics';
 import { CloseButton } from './CloseButton';
 import { BottomSheetScrollView, SwipeableBottomSheet, useBottomSheetClose } from './SwipeableBottomSheet';
@@ -21,7 +22,7 @@ interface PrivacyPolicyModalProps {
   visible: boolean;
   theme: ThemeColors;
   onClose: () => void;
-  onShowToast?: (msg: string) => void;
+  onShowToast?: (msg: string, type?: AppToast['type']) => void;
 }
 
 export function PrivacyPolicyModal({ visible, theme, onClose, onShowToast }: PrivacyPolicyModalProps) {
@@ -37,7 +38,7 @@ function PrivacyPolicyContent({
   onShowToast,
 }: {
   theme: ThemeColors;
-  onShowToast?: (msg: string) => void;
+  onShowToast?: (msg: string, type?: AppToast['type']) => void;
 }) {
   const { t } = useTranslation();
   const sheetClose = useBottomSheetClose();

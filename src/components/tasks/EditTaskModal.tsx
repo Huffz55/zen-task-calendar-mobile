@@ -10,7 +10,8 @@ import { BuiltinTaskTag, DailyTask, RecurrenceType, TaskTag, Subtask } from '../
 import { ThemeColors, withAlpha } from '../../constants/colors';
 import { TAGS, CUSTOM_TAG_COLORS, resolveTagConfig } from '../../constants/tags';
 import { Ionicons } from '@expo/vector-icons';
-import { hapticLight, hapticSelection, hapticSuccess } from '../../hooks/useHaptics';
+import { hapticLight, hapticSelection, hapticSuccess, hapticWarning } from '../../hooks/useHaptics';
+import { defaultNotificationService } from '../../services/notifications/notificationService';
 import { animateLayout, springLayout } from '../../utils/animations';
 import { CloseButton } from '../common/CloseButton';
 import { BottomSheetScrollView, SwipeableBottomSheet, useBottomSheetClose } from '../common/SwipeableBottomSheet';
@@ -63,7 +64,7 @@ function EditTaskForm({
   onClose: () => void;
   onSave: EditTaskModalProps['onSave'];
 }) {
-  const { customTags, addCustomTag } = useApp();
+  const { customTags, addCustomTag, showToast } = useApp();
   const { t, language } = useTranslation();
   const sheetClose = useBottomSheetClose();
   const [title, setTitle] = useState(task.title);
@@ -99,9 +100,26 @@ function EditTaskForm({
     setSubtasks(prev => prev.filter(s => s.id !== id));
   };
 
+  const ensureReminderPermission = async (requestIfMissing: boolean) => {
+    if (!defaultNotificationService.isSupported) return;
+    const alreadyGranted = await defaultNotificationService.hasPermission();
+    if (alreadyGranted) return;
+    const granted = requestIfMissing
+      ? await defaultNotificationService.requestPermissions()
+      : false;
+    if (!granted) {
+      hapticWarning();
+      showToast({
+        type: 'warning',
+        message: t('settings.toasts.notificationPermissionDenied'),
+      });
+    }
+  };
+
   const handleSave = () => {
     if (isSubmittingRef.current || !task || !title.trim()) return;
     isSubmittingRef.current = true;
+    const savedReminderTime = reminderTime;
     hapticSuccess();
     onSave(
       task.taskId,
@@ -111,9 +129,12 @@ function EditTaskForm({
       estimatedMinutes,
       isPinned,
       notes.trim(),
-      reminderTime ?? null,
+      savedReminderTime ?? null,
       recurrence
     );
+    if (savedReminderTime) {
+      void ensureReminderPermission(false);
+    }
     (sheetClose ?? onClose)();
   };
 
@@ -333,6 +354,11 @@ function EditTaskForm({
                     setNewTagColor(c.color);
                   }}
                   hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: newTagColor === c.color }}
+                  accessibilityLabel={t('tasks.a11ySelectTagColor', {
+                    color: t(`tasks.tagColors.${c.name}`),
+                  })}
                 />
               ))}
             </View>
@@ -444,6 +470,7 @@ function EditTaskForm({
           onPress={() => {
             hapticSelection();
             animateLayout();
+            const isEnabling = !isReminderExpanded && !reminderTime;
             setIsReminderExpanded(prev => {
               const next = !prev;
               if (next && !reminderTime) {
@@ -451,6 +478,9 @@ function EditTaskForm({
               }
               return next;
             });
+            if (isEnabling) {
+              void ensureReminderPermission(true);
+            }
           }}
           activeOpacity={0.8}
           accessibilityRole="button"
@@ -553,6 +583,8 @@ function EditTaskForm({
                 <TouchableOpacity
                   onPress={() => handleRemoveSubtask(s.id)}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('tasks.a11yRemoveSubtask', { title: s.title })}
                 >
                   <Ionicons name="close-circle" size={16} color={theme.textDim} />
                 </TouchableOpacity>

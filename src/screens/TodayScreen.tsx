@@ -10,7 +10,7 @@ import {
   Platform,
   type ListRenderItemInfo,
 } from 'react-native';
-import { CustomTag, DailyTask, RecurrenceType, TaskTag, Subtask } from '../types';
+import { AppToast, CustomTag, DailyTask, RecurrenceType, TaskTag, Subtask } from '../types';
 import { ThemeColors, withAlpha } from '../constants/colors';
 import { Header } from '../components/common/Header';
 import { DayStrip } from '../components/calendar/DayStrip';
@@ -68,6 +68,7 @@ interface TodayScreenProps {
   onDeleteFuture: (taskId: string, dateStr: string) => void;
   onToggleSubtask?: (taskId: string, subtaskId: string) => void;
   onStartFocus?: (task: { id: string; title: string }) => void;
+  onShowToast?: (toast: AppToast) => void;
   onOpenThemeModal: () => void;
   overdueCount: number;
   onRolloverTasks: () => void;
@@ -98,6 +99,7 @@ export function TodayScreen({
   onDeleteFuture,
   onToggleSubtask,
   onStartFocus,
+  onShowToast,
   onOpenThemeModal,
   onOpenSettingsModal,
   onOpenSyncModal,
@@ -227,6 +229,7 @@ export function TodayScreen({
         onDeferTask={onDeferTask ? handleDeferForDate : undefined}
         onToggleSubtask={onToggleSubtask}
         onStartFocus={onStartFocus}
+        onShowToast={onShowToast}
       />
     ),
     [
@@ -240,6 +243,7 @@ export function TodayScreen({
       handleDeferForDate,
       onToggleSubtask,
       onStartFocus,
+      onShowToast,
     ]
   );
 
@@ -256,7 +260,7 @@ export function TodayScreen({
             accessibilityRole="button"
           >
             <View style={styles.rolloverLeft}>
-              <Ionicons name="sparkles" size={16} color={theme.primary} />
+              <Ionicons name="time-outline" size={16} color={theme.primary} />
               <Text style={[styles.rolloverText, { color: theme.text }]} numberOfLines={2} maxFontSizeMultiplier={1.5}>
                 {t(overdueCount === 1 ? 'today.overdueOne' : 'today.overdueOther', { count: overdueCount })}
               </Text>

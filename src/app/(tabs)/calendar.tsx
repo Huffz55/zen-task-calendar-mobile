@@ -23,6 +23,8 @@ export default function CalendarRoute() {
     handleInstanceDelete,
     handleFutureDelete,
     handleEditTask,
+    togglePinTask,
+    deferTaskToTomorrow,
     toggleSubtask,
     startTaskFocus,
     setIsThemeModalOpen,
@@ -74,11 +76,14 @@ export default function CalendarRoute() {
       onToggleTask={handleToggleTask}
       onAddTask={handleAddTask}
       onEditTask={handleEditTask}
+      onTogglePin={togglePinTask}
+      onDeferTask={deferTaskToTomorrow}
       onDeleteSingle={handleSingleDelete}
       onDeleteInstance={handleInstanceDelete}
       onDeleteFuture={handleFutureDelete}
       onToggleSubtask={toggleSubtask}
       onStartFocus={startTaskFocus}
+      onShowToast={showToast}
       onOpenThemeModal={handleOpenThemeModal}
       onOpenSettingsModal={handleOpenSettingsModal}
       onOpenSyncModal={handleOpenSyncModal}

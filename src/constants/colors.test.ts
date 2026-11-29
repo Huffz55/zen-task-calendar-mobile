@@ -29,6 +29,7 @@ describe('Theme color tokens WCAG 2.2 AA contrast', () => {
       expect(contrastRatio(t.primary, t.card), `${themeKey} primary/card`).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(t.primary, t.primaryLight), `${themeKey} primary/primaryLight`).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(t.onPrimary, t.primary), `${themeKey} onPrimary/primary`).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(t.onDanger, t.danger), `${themeKey} onDanger/danger`).toBeGreaterThanOrEqual(4.5);
     }
   });
 

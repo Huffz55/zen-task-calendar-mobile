@@ -16,6 +16,7 @@ import {
 interface UseZenTimerOptions {
   activeFocusTask?: PersistedFocusTask | null;
   onRestoreFocusTask?: (task: PersistedFocusTask | null) => void;
+  onFinishTooShort?: () => void;
   resetSignal?: number;
 }
 
@@ -39,6 +40,7 @@ export function useZenTimer(
   const onTimerCompleteRef = useRef(onTimerComplete);
   const activeFocusTaskRef = useRef<PersistedFocusTask | null>(options?.activeFocusTask ?? null);
   const onRestoreFocusTaskRef = useRef(options?.onRestoreFocusTask);
+  const onFinishTooShortRef = useRef(options?.onFinishTooShort);
   const hasUserInteractedRef = useRef(false);
   const prevResetSignalRef = useRef(options?.resetSignal ?? 0);
 
@@ -65,6 +67,10 @@ export function useZenTimer(
   useEffect(() => {
     onRestoreFocusTaskRef.current = options?.onRestoreFocusTask;
   }, [options?.onRestoreFocusTask]);
+
+  useEffect(() => {
+    onFinishTooShortRef.current = options?.onFinishTooShort;
+  }, [options?.onFinishTooShort]);
 
   // Recover running/paused timer state after Android Process Death
   useEffect(() => {
@@ -322,6 +328,12 @@ export function useZenTimer(
       elapsedSeconds = Math.max(0, currentInitial - timeLeftRef.current);
     }
 
+    if (elapsedSeconds < 10) {
+      hapticMedium();
+      onFinishTooShortRef.current?.();
+      return;
+    }
+
     // Immediately reset refs synchronously so rapid double-taps cannot log duplicate sessions
     endTimeRef.current = null;
     timeLeftMsRef.current = null;
@@ -332,7 +344,7 @@ export function useZenTimer(
     void clearPersistedTimerState(AsyncStorage);
     defaultNotificationService.cancelNotification('zen-timer-end');
 
-    if (elapsedSeconds >= 10 && onTimerCompleteRef.current) {
+    if (onTimerCompleteRef.current) {
       setHasCompletedSession(true);
       onTimerCompleteRef.current(elapsedSeconds);
       hapticSuccess();
