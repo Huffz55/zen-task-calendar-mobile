@@ -119,6 +119,19 @@ export function BottomSheetScrollView({
   return scrollNode;
 }
 
+function getDismissTargetY(
+  sheetHeight: number,
+  fallbackHiddenY: number,
+  androidKeyboardPadding: number,
+  useKeyboardAvoiding: boolean
+) {
+  'worklet';
+  if (sheetHeight <= 0) return fallbackHiddenY;
+  const keyboardOffset =
+    Platform.OS === 'android' && useKeyboardAvoiding ? androidKeyboardPadding : 0;
+  return sheetHeight + keyboardOffset + SHEET_OFFSCREEN_PADDING;
+}
+
 function SwipeableBottomSheetContent({
   onClose,
   theme,
@@ -200,12 +213,15 @@ function SwipeableBottomSheetContent({
     }
 
     const kbHeight = rawKeyboardHeightRef.current;
+    const currentH = currentContainerHeightRef.current;
     if (kbHeight <= 0) {
+      if (currentH > unshrunkContainerHeightRef.current) {
+        unshrunkContainerHeightRef.current = currentH;
+      }
       androidKeyboardPaddingSV.set(0);
       return;
     }
 
-    const currentH = currentContainerHeightRef.current;
     const unshrunkH = unshrunkContainerHeightRef.current;
 
     let shrinkAmount = 0;
@@ -316,10 +332,12 @@ function SwipeableBottomSheetContent({
       cancelAnimation(translateY);
       cancelAnimation(backdropOpacity);
 
-      const targetY =
-        sheetHeightSV.get() > 0
-          ? sheetHeightSV.get() + SHEET_OFFSCREEN_PADDING
-          : fallbackHiddenYSV.get();
+      const targetY = getDismissTargetY(
+        sheetHeightSV.get(),
+        fallbackHiddenYSV.get(),
+        androidKeyboardPaddingSV.get(),
+        useKeyboardAvoidingSV.get()
+      );
 
       if (reducedMotionSV.get()) {
         translateY.set(targetY);
@@ -351,6 +369,7 @@ function SwipeableBottomSheetContent({
       );
     });
   }, [
+    androidKeyboardPaddingSV,
     backdropOpacity,
     closeDisabledSV,
     closePhaseSV,
@@ -360,6 +379,7 @@ function SwipeableBottomSheetContent({
     reducedMotionSV,
     sheetHeightSV,
     translateY,
+    useKeyboardAvoidingSV,
   ]);
 
   const handleContainerLayout = useCallback(
@@ -473,10 +493,12 @@ function SwipeableBottomSheetContent({
           const nextY = Math.max(0, event.translationY - sheetDragOriginYSV.get());
           translateY.set(nextY);
 
-          const dismissY =
-            sheetHeightSV.get() > 0
-              ? sheetHeightSV.get() + SHEET_OFFSCREEN_PADDING
-              : fallbackHiddenYSV.get();
+          const dismissY = getDismissTargetY(
+            sheetHeightSV.get(),
+            fallbackHiddenYSV.get(),
+            androidKeyboardPaddingSV.get(),
+            useKeyboardAvoidingSV.get()
+          );
           const fadeRange = Math.max(200, dismissY * 0.75);
           backdropOpacity.set(Math.max(0.15, 1 - nextY / fadeRange));
 
@@ -499,10 +521,12 @@ function SwipeableBottomSheetContent({
           if (shouldDismiss) {
             isClosingSV.set(true);
             closePhaseSV.set(1);
-            const targetY =
-              sheetHeightSV.get() > 0
-                ? sheetHeightSV.get() + SHEET_OFFSCREEN_PADDING
-                : fallbackHiddenYSV.get();
+            const targetY = getDismissTargetY(
+              sheetHeightSV.get(),
+              fallbackHiddenYSV.get(),
+              androidKeyboardPaddingSV.get(),
+              useKeyboardAvoidingSV.get()
+            );
 
             if (reducedMotionSV.get()) {
               translateY.set(targetY);
@@ -579,6 +603,7 @@ function SwipeableBottomSheetContent({
           }
         }),
     [
+      androidKeyboardPaddingSV,
       backdropOpacity,
       canSheetDragSV,
       closeDisabled,
@@ -594,6 +619,7 @@ function SwipeableBottomSheetContent({
       sheetDragOriginYSV,
       sheetHeightSV,
       translateY,
+      useKeyboardAvoidingSV,
     ]
   );
 
@@ -622,10 +648,12 @@ function SwipeableBottomSheetContent({
           const nextY = Math.max(0, event.translationY);
           translateY.set(nextY);
 
-          const dismissY =
-            sheetHeightSV.get() > 0
-              ? sheetHeightSV.get() + SHEET_OFFSCREEN_PADDING
-              : fallbackHiddenYSV.get();
+          const dismissY = getDismissTargetY(
+            sheetHeightSV.get(),
+            fallbackHiddenYSV.get(),
+            androidKeyboardPaddingSV.get(),
+            useKeyboardAvoidingSV.get()
+          );
           const fadeRange = Math.max(200, dismissY * 0.75);
           backdropOpacity.set(Math.max(0.15, 1 - nextY / fadeRange));
 
@@ -646,10 +674,12 @@ function SwipeableBottomSheetContent({
           if (shouldDismiss) {
             isClosingSV.set(true);
             closePhaseSV.set(1);
-            const targetY =
-              sheetHeightSV.get() > 0
-                ? sheetHeightSV.get() + SHEET_OFFSCREEN_PADDING
-                : fallbackHiddenYSV.get();
+            const targetY = getDismissTargetY(
+              sheetHeightSV.get(),
+              fallbackHiddenYSV.get(),
+              androidKeyboardPaddingSV.get(),
+              useKeyboardAvoidingSV.get()
+            );
 
             if (reducedMotionSV.get()) {
               translateY.set(targetY);
@@ -725,6 +755,7 @@ function SwipeableBottomSheetContent({
           }
         }),
     [
+      androidKeyboardPaddingSV,
       backdropOpacity,
       canSheetDragSV,
       closeDisabled,
@@ -738,6 +769,7 @@ function SwipeableBottomSheetContent({
       sheetHeightSV,
       sheetPanGesture,
       translateY,
+      useKeyboardAvoidingSV,
     ]
   );
 
@@ -771,16 +803,29 @@ function SwipeableBottomSheetContent({
   });
 
   const sheetAnimatedStyle = useAnimatedStyle(() => {
-    if (!hasMeasuredSV.get() && !reducedMotionSV.get()) {
+    const baseStyle =
+      !hasMeasuredSV.get() && !reducedMotionSV.get()
+        ? {
+            opacity: 0,
+            transform: [{ translateY: fallbackHiddenYSV.get() }],
+          }
+        : {
+            opacity: 1,
+            transform: [{ translateY: translateY.get() }],
+          };
+
+    if (
+      Platform.OS === 'android' &&
+      useKeyboardAvoidingSV.get() &&
+      androidKeyboardPaddingSV.get() > 0
+    ) {
       return {
-        opacity: 0,
-        transform: [{ translateY: fallbackHiddenYSV.get() }],
+        ...baseStyle,
+        paddingBottom: 26,
       };
     }
-    return {
-      opacity: 1,
-      transform: [{ translateY: translateY.get() }],
-    };
+
+    return baseStyle;
   });
 
   const contextValue = useMemo<BottomSheetContextValue>(
