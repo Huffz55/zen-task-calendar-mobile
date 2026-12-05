@@ -6,6 +6,8 @@ import {
   StyleSheet,
   TextInput,
   TouchableOpacity,
+  Keyboard,
+  Platform,
 } from 'react-native';
 import { format, isValid, parseISO } from 'date-fns';
 import { BuiltinTaskTag, RecurrenceType, TaskTag, Subtask } from '../../types';
@@ -97,11 +99,50 @@ function AddTaskForm({
   const [subtasks, setSubtasks] = useState<Subtask[]>([]);
   const [newSubtaskInput, setNewSubtaskInput] = useState('');
   const isSubmittingRef = useRef(false);
+  const hadKeyboardShownRef = useRef(false);
+  const titleRef = useRef(title);
+  const notesRef = useRef(notes);
+  const activeSectionRef = useRef(activeSection);
+  const sheetCloseRef = useRef(sheetClose);
+
+  useEffect(() => {
+    titleRef.current = title;
+    notesRef.current = notes;
+    activeSectionRef.current = activeSection;
+    sheetCloseRef.current = sheetClose;
+  }, [title, notes, activeSection, sheetClose]);
 
   useEffect(() => {
     if (visible) {
       isSubmittingRef.current = false;
+      hadKeyboardShownRef.current = false;
     }
+  }, [visible]);
+
+  // On Android, hardware Back dismisses the IME before BackHandler fires.
+  // If the user hasn't typed anything and no option panel is open, close the sheet smoothly too.
+  useEffect(() => {
+    if (!visible || Platform.OS !== 'android') return;
+
+    const showSub = Keyboard.addListener('keyboardDidShow', () => {
+      hadKeyboardShownRef.current = true;
+    });
+    const hideSub = Keyboard.addListener('keyboardDidHide', () => {
+      if (
+        hadKeyboardShownRef.current &&
+        !isSubmittingRef.current &&
+        titleRef.current.trim().length === 0 &&
+        notesRef.current.trim().length === 0 &&
+        activeSectionRef.current === null
+      ) {
+        sheetCloseRef.current?.();
+      }
+    });
+
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
   }, [visible]);
 
   const formattedDate = useMemo(() => {

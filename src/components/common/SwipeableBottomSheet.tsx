@@ -134,6 +134,7 @@ function SwipeableBottomSheetContent({
 
   // UI-thread shared values (mutated via .set()/.get() for React Compiler compatibility)
   const sheetHeightSV = useSharedValue(0);
+  const overlayHeightSV = useSharedValue(0);
   const fallbackHiddenYSV = useSharedValue(fallbackHiddenY);
   const hasMeasuredSV = useSharedValue(false);
   const translateY = useSharedValue(reducedMotion ? 0 : fallbackHiddenY);
@@ -142,6 +143,7 @@ function SwipeableBottomSheetContent({
   const closePhaseSV = useSharedValue<0 | 1 | 2>(0); // 0=idle, 1=closing, 2=closed
   const closeDisabledSV = useSharedValue(closeDisabled);
   const reducedMotionSV = useSharedValue(reducedMotion);
+  const useKeyboardAvoidingSV = useSharedValue(useKeyboardAvoiding);
   const scrollOffsetSV = useSharedValue(0);
   const hasPassedThresholdSV = useSharedValue(false);
   const isHandleActiveSV = useSharedValue(false);
@@ -151,6 +153,7 @@ function SwipeableBottomSheetContent({
   // JS refs for double-close guards and stable callbacks
   const isClosingJSRef = useRef(false);
   const hasCompletedCloseRef = useRef(false);
+  const hasDismissedKeyboardRef = useRef(false);
   const closeDisabledRef = useRef(closeDisabled);
   const reducedMotionRef = useRef(reducedMotion);
   const onCloseRef = useRef(onClose);
@@ -174,24 +177,34 @@ function SwipeableBottomSheetContent({
   }, [reducedMotion, reducedMotionSV]);
 
   useEffect(() => {
+    useKeyboardAvoidingSV.set(useKeyboardAvoiding);
+  }, [useKeyboardAvoiding, useKeyboardAvoidingSV]);
+
+  useEffect(() => {
     return () => {
       cancelAnimation(translateY);
       cancelAnimation(backdropOpacity);
     };
   }, [backdropOpacity, translateY]);
 
+  const dismissKeyboardOnce = useCallback(() => {
+    if (hasDismissedKeyboardRef.current) return;
+    hasDismissedKeyboardRef.current = true;
+    Keyboard.dismiss();
+  }, []);
+
   const finishCloseOnJS = useCallback(() => {
     if (hasCompletedCloseRef.current) return;
     hasCompletedCloseRef.current = true;
-    // Dismiss keyboard only after slide-out completes so Android KeyboardAvoidingView
-    // never relayouts mid-animation.
-    Keyboard.dismiss();
+    dismissKeyboardOnce();
     onCloseRef.current();
-  }, []);
+  }, [dismissKeyboardOnce]);
 
   const markClosingOnJS = useCallback(() => {
     isClosingJSRef.current = true;
-  }, []);
+    // Dismiss keyboard immediately alongside the slide-out animation (e.g. swipe-to-dismiss)
+    dismissKeyboardOnce();
+  }, [dismissKeyboardOnce]);
 
   useAnimatedReaction(
     () => closePhaseSV.get(),
@@ -207,6 +220,7 @@ function SwipeableBottomSheetContent({
   const dismissWithAnimation = useCallback(() => {
     if (closeDisabledRef.current || isClosingJSRef.current) return;
     isClosingJSRef.current = true;
+    dismissKeyboardOnce();
 
     scheduleOnUI(() => {
       'worklet';
@@ -254,12 +268,24 @@ function SwipeableBottomSheetContent({
     backdropOpacity,
     closeDisabledSV,
     closePhaseSV,
+    dismissKeyboardOnce,
     fallbackHiddenYSV,
     isClosingSV,
     reducedMotionSV,
     sheetHeightSV,
     translateY,
   ]);
+
+  const handleContainerLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      if (isClosingJSRef.current) return;
+      const nextHeight = event.nativeEvent.layout.height;
+      if (nextHeight > 0) {
+        overlayHeightSV.set(nextHeight);
+      }
+    },
+    [overlayHeightSV]
+  );
 
   const handleSheetLayout = useCallback(
     (event: LayoutChangeEvent) => {
@@ -628,6 +654,27 @@ function SwipeableBottomSheetContent({
     opacity: backdropOpacity.get(),
   }));
 
+  // Freeze the sheet container height on Android during close so simultaneous
+  // Keyboard.dismiss() + adjustResize never causes a mid-animation relayout jump.
+  const sheetContainerAnimatedStyle = useAnimatedStyle(() => {
+    if (
+      Platform.OS === 'android' &&
+      useKeyboardAvoidingSV.get() &&
+      isClosingSV.get() &&
+      overlayHeightSV.get() > 0
+    ) {
+      return {
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
+        height: overlayHeightSV.get(),
+        overflow: 'visible',
+      };
+    }
+    return {};
+  });
+
   const sheetAnimatedStyle = useAnimatedStyle(() => {
     if (!hasMeasuredSV.get() && !reducedMotionSV.get()) {
       return {
@@ -653,7 +700,7 @@ function SwipeableBottomSheetContent({
   const safeBottomPadding = Math.max(insets.bottom, Platform.OS === 'ios' ? 24 : 18) + 8;
 
   const content = (
-    <View style={styles.overlay}>
+    <View style={styles.flex} onLayout={handleContainerLayout}>
       <Animated.View
         collapsable={false}
         style={[StyleSheet.absoluteFill, styles.backdrop, backdropAnimatedStyle]}
@@ -665,42 +712,47 @@ function SwipeableBottomSheetContent({
         />
       </Animated.View>
 
-      <GestureDetector gesture={sheetPanGesture}>
-        <Animated.View
-          collapsable={false}
-          onLayout={handleSheetLayout}
-          style={[
-            styles.sheet,
-            {
-              backgroundColor: theme.surface,
-              borderColor: theme.border,
-              maxHeight,
-              paddingBottom: safeBottomPadding,
-            },
-            sheetStyle,
-            sheetAnimatedStyle,
-          ]}
-        >
-          <GestureDetector gesture={handlePanGesture}>
-            <View style={styles.dragArea}>
-              <View
-                style={[
-                  styles.dragHandle,
-                  {
-                    backgroundColor: theme.isDark
-                      ? 'rgba(255,255,255,0.24)'
-                      : 'rgba(0,0,0,0.18)',
-                  },
-                ]}
-              />
-            </View>
-          </GestureDetector>
+      <Animated.View
+        pointerEvents="box-none"
+        style={[styles.overlay, sheetContainerAnimatedStyle]}
+      >
+        <GestureDetector gesture={sheetPanGesture}>
+          <Animated.View
+            collapsable={false}
+            onLayout={handleSheetLayout}
+            style={[
+              styles.sheet,
+              {
+                backgroundColor: theme.surface,
+                borderColor: theme.border,
+                maxHeight,
+                paddingBottom: safeBottomPadding,
+              },
+              sheetStyle,
+              sheetAnimatedStyle,
+            ]}
+          >
+            <GestureDetector gesture={handlePanGesture}>
+              <View style={styles.dragArea}>
+                <View
+                  style={[
+                    styles.dragHandle,
+                    {
+                      backgroundColor: theme.isDark
+                        ? 'rgba(255,255,255,0.24)'
+                        : 'rgba(0,0,0,0.18)',
+                    },
+                  ]}
+                />
+              </View>
+            </GestureDetector>
 
-          <BottomSheetContext.Provider value={contextValue}>
-            {children}
-          </BottomSheetContext.Provider>
-        </Animated.View>
-      </GestureDetector>
+            <BottomSheetContext.Provider value={contextValue}>
+              {children}
+            </BottomSheetContext.Provider>
+          </Animated.View>
+        </GestureDetector>
+      </Animated.View>
     </View>
   );
 
@@ -712,7 +764,7 @@ function SwipeableBottomSheetContent({
     >
       {useKeyboardAvoiding ? (
         <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.flex}
         >
           {content}

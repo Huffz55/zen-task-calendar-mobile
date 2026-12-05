@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -6,6 +6,8 @@ import {
   TextInput,
   TouchableOpacity,
   ScrollView,
+  Keyboard,
+  Platform,
 } from 'react-native';
 import { ThemeColors } from '../../constants/colors';
 import { Ionicons } from '@expo/vector-icons';
@@ -62,6 +64,42 @@ function AddListForm({
   const [customFolder, setCustomFolder] = useState('');
   const [isAddingFolder, setIsAddingFolder] = useState(false);
   const isSubmittingRef = useRef(false);
+  const hadKeyboardShownRef = useRef(false);
+  const titleRef = useRef(title);
+  const isAddingFolderRef = useRef(isAddingFolder);
+  const customFolderRef = useRef(customFolder);
+  const sheetCloseRef = useRef(sheetClose);
+
+  useEffect(() => {
+    titleRef.current = title;
+    isAddingFolderRef.current = isAddingFolder;
+    customFolderRef.current = customFolder;
+    sheetCloseRef.current = sheetClose;
+  }, [title, isAddingFolder, customFolder, sheetClose]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+
+    const showSub = Keyboard.addListener('keyboardDidShow', () => {
+      hadKeyboardShownRef.current = true;
+    });
+    const hideSub = Keyboard.addListener('keyboardDidHide', () => {
+      if (
+        hadKeyboardShownRef.current &&
+        !isSubmittingRef.current &&
+        titleRef.current.trim().length === 0 &&
+        !isAddingFolderRef.current &&
+        customFolderRef.current.trim().length === 0
+      ) {
+        sheetCloseRef.current?.();
+      }
+    });
+
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
 
   const handleSave = () => {
     if (isSubmittingRef.current || !title.trim()) return;

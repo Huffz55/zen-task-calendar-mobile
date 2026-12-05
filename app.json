@@ -103,6 +103,7 @@
         }
       ],
       "./plugins/withPlayStoreSecurity",
+      "./plugins/withDisableForceDark",
       "expo-localization"
     ],
     "extra": {

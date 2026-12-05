@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { Appearance, View, StyleSheet } from 'react-native';
 import { Stack, usePathname } from 'expo-router';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -79,8 +79,13 @@ function RootLayoutContent() {
     hideSplashIfReady();
   }, [hideSplashIfReady]);
 
-  // Keep native Android/iOS root window background aligned with active theme when supported by the binary
+  // Keep native Android/iOS root window background & color scheme aligned with active theme
   useEffect(() => {
+    try {
+      Appearance.setColorScheme?.(theme.isDark ? 'dark' : 'light');
+    } catch {
+      // Ignore on hosts where Appearance.setColorScheme is unavailable
+    }
     try {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const systemUi = require('expo-system-ui') as typeof import('expo-system-ui');
@@ -88,7 +93,7 @@ function RootLayoutContent() {
     } catch {
       // Older APKs without ExpoSystemUI native module ignore gracefully during OTA
     }
-  }, [theme.background]);
+  }, [theme.background, theme.isDark]);
 
   const isMiniPlayerVisible = hasActiveTimerSession && !pathname.includes('/focus') && !pathname.includes('/list/');
 
