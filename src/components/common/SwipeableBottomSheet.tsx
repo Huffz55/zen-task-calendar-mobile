@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
 import {
+  Dimensions,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
@@ -135,6 +136,7 @@ function SwipeableBottomSheetContent({
   // UI-thread shared values (mutated via .set()/.get() for React Compiler compatibility)
   const sheetHeightSV = useSharedValue(0);
   const overlayHeightSV = useSharedValue(0);
+  const androidKeyboardPaddingSV = useSharedValue(0);
   const fallbackHiddenYSV = useSharedValue(fallbackHiddenY);
   const hasMeasuredSV = useSharedValue(false);
   const translateY = useSharedValue(reducedMotion ? 0 : fallbackHiddenY);
@@ -157,6 +159,9 @@ function SwipeableBottomSheetContent({
   const closeDisabledRef = useRef(closeDisabled);
   const reducedMotionRef = useRef(reducedMotion);
   const onCloseRef = useRef(onClose);
+  const rawKeyboardHeightRef = useRef(0);
+  const unshrunkContainerHeightRef = useRef(0);
+  const currentContainerHeightRef = useRef(0);
 
   useEffect(() => {
     onCloseRef.current = onClose;
@@ -178,7 +183,88 @@ function SwipeableBottomSheetContent({
 
   useEffect(() => {
     useKeyboardAvoidingSV.set(useKeyboardAvoiding);
-  }, [useKeyboardAvoiding, useKeyboardAvoidingSV]);
+    if (!useKeyboardAvoiding) {
+      rawKeyboardHeightRef.current = 0;
+      androidKeyboardPaddingSV.set(0);
+    }
+  }, [androidKeyboardPaddingSV, useKeyboardAvoiding, useKeyboardAvoidingSV]);
+
+  const updateAndroidKeyboardPadding = useCallback(() => {
+    if (
+      Platform.OS !== 'android' ||
+      !useKeyboardAvoiding ||
+      isClosingJSRef.current ||
+      isClosingSV.get()
+    ) {
+      return;
+    }
+
+    const kbHeight = rawKeyboardHeightRef.current;
+    if (kbHeight <= 0) {
+      androidKeyboardPaddingSV.set(0);
+      return;
+    }
+
+    const currentH = currentContainerHeightRef.current;
+    const unshrunkH = unshrunkContainerHeightRef.current;
+
+    let shrinkAmount = 0;
+    if (unshrunkH > 0 && currentH > 0) {
+      shrinkAmount = Math.max(0, unshrunkH - currentH);
+    } else if (currentH > 0) {
+      // Fallback if mounted while keyboard was already open: check if adjustResize shrank the window.
+      const screenH = Dimensions.get('screen').height;
+      if (screenH - currentH >= kbHeight * 0.85) {
+        shrinkAmount = kbHeight;
+      }
+    }
+
+    androidKeyboardPaddingSV.set(Math.max(0, kbHeight - shrinkAmount));
+  }, [androidKeyboardPaddingSV, isClosingSV, useKeyboardAvoiding]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android' || !useKeyboardAvoiding) return;
+
+    const initialMetrics = Keyboard.metrics?.();
+    if (initialMetrics && initialMetrics.height > 0) {
+      rawKeyboardHeightRef.current = initialMetrics.height;
+      updateAndroidKeyboardPadding();
+    }
+
+    let hideTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const showSub = Keyboard.addListener('keyboardDidShow', event => {
+      if (hideTimer) {
+        clearTimeout(hideTimer);
+        hideTimer = null;
+      }
+      if (isClosingJSRef.current || isClosingSV.get()) return;
+      const kbHeight = event.endCoordinates?.height ?? 0;
+      if (kbHeight > 0) {
+        rawKeyboardHeightRef.current = kbHeight;
+        updateAndroidKeyboardPadding();
+      }
+    });
+
+    const hideSub = Keyboard.addListener('keyboardDidHide', () => {
+      if (isClosingJSRef.current || isClosingSV.get()) return;
+      // Defer slightly so modal-level keyboardDidHide handlers (e.g. empty-sheet back dismiss)
+      // can initiate closing before keyboard padding resets to 0.
+      if (hideTimer) clearTimeout(hideTimer);
+      hideTimer = setTimeout(() => {
+        hideTimer = null;
+        if (isClosingJSRef.current || isClosingSV.get()) return;
+        rawKeyboardHeightRef.current = 0;
+        updateAndroidKeyboardPadding();
+      }, 32);
+    });
+
+    return () => {
+      if (hideTimer) clearTimeout(hideTimer);
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, [isClosingSV, updateAndroidKeyboardPadding, useKeyboardAvoiding]);
 
   useEffect(() => {
     return () => {
@@ -278,13 +364,18 @@ function SwipeableBottomSheetContent({
 
   const handleContainerLayout = useCallback(
     (event: LayoutChangeEvent) => {
-      if (isClosingJSRef.current) return;
+      if (isClosingJSRef.current || isClosingSV.get()) return;
       const nextHeight = event.nativeEvent.layout.height;
       if (nextHeight > 0) {
         overlayHeightSV.set(nextHeight);
+        currentContainerHeightRef.current = nextHeight;
+        if (rawKeyboardHeightRef.current <= 0 && nextHeight > unshrunkContainerHeightRef.current) {
+          unshrunkContainerHeightRef.current = nextHeight;
+        }
+        updateAndroidKeyboardPadding();
       }
     },
-    [overlayHeightSV]
+    [isClosingSV, overlayHeightSV, updateAndroidKeyboardPadding]
   );
 
   const handleSheetLayout = useCallback(
@@ -654,23 +745,27 @@ function SwipeableBottomSheetContent({
     opacity: backdropOpacity.get(),
   }));
 
-  // Freeze the sheet container height on Android during close so simultaneous
-  // Keyboard.dismiss() + adjustResize never causes a mid-animation relayout jump.
+  // On Android, apply explicit non-doubled keyboard padding (handling both edge-to-edge
+  // and legacy adjustResize) and freeze the sheet container height/offset during close
+  // so simultaneous Keyboard.dismiss() never causes a mid-animation relayout jump.
   const sheetContainerAnimatedStyle = useAnimatedStyle(() => {
-    if (
-      Platform.OS === 'android' &&
-      useKeyboardAvoidingSV.get() &&
-      isClosingSV.get() &&
-      overlayHeightSV.get() > 0
-    ) {
-      return {
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        right: 0,
-        height: overlayHeightSV.get(),
-        overflow: 'visible',
-      };
+    if (Platform.OS === 'android' && useKeyboardAvoidingSV.get()) {
+      const kbPadding = androidKeyboardPaddingSV.get();
+      if (isClosingSV.get() && overlayHeightSV.get() > 0) {
+        return {
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          height: Math.max(0, overlayHeightSV.get() - kbPadding),
+          overflow: 'visible',
+        };
+      }
+      if (kbPadding > 0) {
+        return {
+          marginBottom: kbPadding,
+        };
+      }
     }
     return {};
   });
