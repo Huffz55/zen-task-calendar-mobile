@@ -86,6 +86,7 @@ export function useBottomSheetClose(): (() => void) | null {
  * without interfering with normal scrolling.
  */
 export function BottomSheetScrollView({
+  ref,
   onScroll,
   bounces = false,
   overScrollMode = 'never',
@@ -93,7 +94,7 @@ export function BottomSheetScrollView({
   style,
   children,
   ...rest
-}: ScrollViewProps) {
+}: ScrollViewProps & { ref?: React.Ref<ScrollView> }) {
   const sheetCtx = useContext(BottomSheetContext);
 
   const handleScroll = useCallback(
@@ -106,6 +107,7 @@ export function BottomSheetScrollView({
 
   const scrollNode = (
     <ScrollView
+      ref={ref}
       {...rest}
       style={[styles.scrollView, style]}
       bounces={bounces}
@@ -154,7 +156,7 @@ function SwipeableBottomSheetContent({
   const reducedMotion = useReducedMotion();
   const { height: windowHeight } = useWindowDimensions();
   const fallbackHiddenY = Math.max(600, windowHeight);
-  const safeBottomPadding = Math.max(insets.bottom, Platform.OS === 'ios' ? 24 : 16) + 8;
+  const safeBottomPadding = Math.max(insets.bottom + 14, Platform.OS === 'ios' ? 28 : 22);
 
   const initialKeyboardHeight =
     Platform.OS === 'android' &&
@@ -908,7 +910,7 @@ function SwipeableBottomSheetContent({
 
     return {
       ...baseStyle,
-      paddingBottom: compactKeyboardBottom ? 10 : safeBottomPaddingSV.get(),
+      paddingBottom: compactKeyboardBottom ? 16 : safeBottomPaddingSV.get(),
     };
   });
 

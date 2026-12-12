@@ -12,7 +12,7 @@ import {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppToast, CustomList, Task } from '../types';
-import { ThemeColors, withAlpha } from '../constants/colors';
+import { ThemeColors } from '../constants/colors';
 import { CUSTOM_FOLDERS_STORAGE_KEY } from '../services/storage/taskStorage';
 import { safeJsonParse, sanitizeText } from '../services/validation/validator';
 import { Header } from '../components/common/Header';
@@ -389,17 +389,35 @@ export function ListsScreen({
                       {count}
                     </Text>
                   </View>
-                  <Text
-                    style={[
-                      styles.folderName,
-                      { color: isActive ? theme.primary : theme.text },
-                    ]}
-                    numberOfLines={1}
-                    ellipsizeMode="tail"
-                    maxFontSizeMultiplier={1.35}
-                  >
-                    {folder}
-                  </Text>
+                  <View style={styles.folderBottomRow}>
+                    <Text
+                      style={[
+                        styles.folderName,
+                        styles.folderNameFlex,
+                        { color: isActive ? theme.primary : theme.text },
+                      ]}
+                      numberOfLines={1}
+                      ellipsizeMode="tail"
+                      maxFontSizeMultiplier={1.35}
+                    >
+                      {folder}
+                    </Text>
+                    {isActive && (
+                      <TouchableOpacity
+                        style={styles.folderInlineDeleteBtn}
+                        onPress={e => {
+                          e.stopPropagation();
+                          hapticWarning();
+                          setFolderToDelete(folder);
+                        }}
+                        hitSlop={{ top: 10, bottom: 10, left: 8, right: 10 }}
+                        accessibilityRole="button"
+                        accessibilityLabel={t('lists.a11yDeleteFolder', { folder })}
+                      >
+                        <Ionicons name="trash-outline" size={14} color={theme.textDim} />
+                      </TouchableOpacity>
+                    )}
+                  </View>
                 </TouchableOpacity>
               );
             })}
@@ -423,57 +441,6 @@ export function ListsScreen({
               </Text>
             </TouchableOpacity>
           </View>
-
-          {selectedFolder !== 'ALL' && (
-            <View
-              style={[
-                styles.activeFolderBar,
-                {
-                  backgroundColor: theme.surface,
-                  borderColor: theme.border,
-                },
-              ]}
-            >
-              <View style={styles.activeFolderInfo}>
-                <Ionicons name="folder-open" size={16} color={theme.primary} />
-                <Text
-                  style={[styles.activeFolderName, { color: theme.text }]}
-                  numberOfLines={1}
-                  ellipsizeMode="tail"
-                >
-                  {selectedFolder}
-                </Text>
-                <View style={[styles.activeFolderBadge, { backgroundColor: theme.surfaceMuted }]}>
-                  <Text style={[styles.activeFolderCount, { color: theme.textDim }]}>
-                    {filteredLists.length}
-                  </Text>
-                </View>
-              </View>
-
-              <TouchableOpacity
-                style={[
-                  styles.deleteFolderChip,
-                  {
-                    backgroundColor: withAlpha(theme.danger, theme.isDark ? 0.16 : 0.08),
-                    borderColor: withAlpha(theme.danger, theme.isDark ? 0.34 : 0.2),
-                  },
-                ]}
-                onPress={() => {
-                  hapticWarning();
-                  setFolderToDelete(selectedFolder);
-                }}
-                activeOpacity={0.78}
-                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                accessibilityRole="button"
-                accessibilityLabel={t('lists.a11yDeleteFolder', { folder: selectedFolder })}
-              >
-                <Ionicons name="trash-outline" size={14} color={theme.danger} />
-                <Text style={[styles.deleteFolderChipText, { color: theme.danger }]} numberOfLines={1}>
-                  {t('lists.deleteFolderButton')}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          )}
         </View>
 
         {/* Top Add List Button */}
@@ -869,57 +836,25 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
+  folderBottomRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
+  },
   folderName: {
     fontSize: 13,
     fontWeight: '600',
   },
-  activeFolderBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-    marginTop: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 16,
-    borderWidth: 1,
-  },
-  activeFolderInfo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+  folderNameFlex: {
     flex: 1,
     minWidth: 0,
   },
-  activeFolderName: {
-    fontSize: 14,
-    fontWeight: '700',
-    flexShrink: 1,
-  },
-  activeFolderBadge: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 9,
-  },
-  activeFolderCount: {
-    fontSize: 11,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-  },
-  deleteFolderChip: {
-    flexDirection: 'row',
+  folderInlineDeleteBtn: {
+    padding: 2,
     alignItems: 'center',
-    gap: 5,
-    minHeight: 34,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: 11,
-    borderWidth: 1,
+    justifyContent: 'center',
     flexShrink: 0,
-  },
-  deleteFolderChipText: {
-    fontSize: 12,
-    fontWeight: '600',
   },
   newListBar: {
     flexDirection: 'row',

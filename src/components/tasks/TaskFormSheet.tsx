@@ -1,5 +1,7 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Keyboard,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -113,6 +115,26 @@ export function TaskFormSheet({
   const [focusedField, setFocusedField] = useState<'title' | 'notes' | null>(null);
 
   const isSubmittingRef = useRef(false);
+  const scrollViewRef = useRef<ScrollView>(null);
+  const scrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (scrollTimerRef.current) {
+        clearTimeout(scrollTimerRef.current);
+      }
+    };
+  }, []);
+
+  const scrollInputIntoView = () => {
+    if (scrollTimerRef.current) {
+      clearTimeout(scrollTimerRef.current);
+    }
+    scrollTimerRef.current = setTimeout(() => {
+      scrollTimerRef.current = null;
+      scrollViewRef.current?.scrollToEnd({ animated: true });
+    }, 120);
+  };
 
   const ensureReminderPermission = async (requestIfMissing: boolean) => {
     if (!defaultNotificationService.isSupported) return;
@@ -131,6 +153,7 @@ export function TaskFormSheet({
   };
 
   const toggleSection = (section: SectionKey) => {
+    Keyboard.dismiss();
     hapticSelection();
     if (section !== 'tag') {
       setIsCreatingTag(false);
@@ -139,6 +162,7 @@ export function TaskFormSheet({
   };
 
   const handleReminderPillPress = () => {
+    Keyboard.dismiss();
     hapticSelection();
     setIsCreatingTag(false);
     const isEnabling = activeSection !== 'reminder' && !reminderTime;
@@ -306,7 +330,11 @@ export function TaskFormSheet({
           value={title}
           onChangeText={setTitle}
           autoFocus={autoFocusTitle}
-          onFocus={() => setFocusedField('title')}
+          onFocus={() => {
+            setFocusedField('title');
+            setActiveSection(null);
+            setIsCreatingTag(false);
+          }}
           onBlur={() => setFocusedField(cur => (cur === 'title' ? null : cur))}
           returnKeyType="done"
           onSubmitEditing={handleSave}
@@ -315,6 +343,7 @@ export function TaskFormSheet({
 
       {/* Zone 2: Scrollable Middle (Notes + Compact Option Pills + Single Collapsible Panel) */}
       <BottomSheetScrollView
+        ref={scrollViewRef}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.scrollContent}
@@ -332,7 +361,11 @@ export function TaskFormSheet({
           placeholderTextColor={theme.textDim}
           value={notes}
           onChangeText={setNotes}
-          onFocus={() => setFocusedField('notes')}
+          onFocus={() => {
+            setFocusedField('notes');
+            setActiveSection(null);
+            setIsCreatingTag(false);
+          }}
           onBlur={() => setFocusedField(cur => (cur === 'notes' ? null : cur))}
           multiline
           maxLength={2000}
@@ -458,6 +491,7 @@ export function TaskFormSheet({
               },
             ]}
             onPress={() => {
+              Keyboard.dismiss();
               hapticSelection();
               setIsPinned(prev => !prev);
             }}
@@ -742,6 +776,7 @@ export function TaskFormSheet({
                         placeholderTextColor={theme.textDim}
                         value={newTagName}
                         onChangeText={setNewTagName}
+                        onFocus={scrollInputIntoView}
                         maxLength={24}
                         returnKeyType="done"
                         onSubmitEditing={handleCreateCustomTag}
@@ -912,6 +947,7 @@ export function TaskFormSheet({
                     placeholderTextColor={theme.textDim}
                     value={newSubtaskInput}
                     onChangeText={setNewSubtaskInput}
+                    onFocus={scrollInputIntoView}
                     onSubmitEditing={handleAddSubtask}
                     returnKeyType="done"
                   />
@@ -1240,6 +1276,7 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     borderTopWidth: StyleSheet.hairlineWidth,
     paddingTop: 12,
+    paddingBottom: 2,
     marginTop: 6,
   },
   submitBtn: {
