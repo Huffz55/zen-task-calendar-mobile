@@ -10,7 +10,7 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.zentask.mobile",
+      "bundleIdentifier": "com.huffz.kanso",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
@@ -22,7 +22,7 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "package": "com.zentask.mobile",
+      "package": "com.huffz.kanso",
       "versionCode": 2,
       "softwareKeyboardLayoutMode": "resize",
       "predictiveBackGestureEnabled": false,
