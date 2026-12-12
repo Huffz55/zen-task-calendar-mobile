@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -6,13 +6,10 @@ import {
   TextInput,
   TouchableOpacity,
   ScrollView,
-  Keyboard,
-  Platform,
 } from 'react-native';
 import { ThemeColors } from '../../constants/colors';
 import { Ionicons } from '@expo/vector-icons';
 import { hapticLight, hapticSelection, hapticSuccess } from '../../hooks/useHaptics';
-import { animateLayout } from '../../utils/animations';
 import { CloseButton } from '../common/CloseButton';
 import { BottomSheetScrollView, SwipeableBottomSheet, useBottomSheetClose } from '../common/SwipeableBottomSheet';
 import { useTranslation } from '../../i18n';
@@ -64,42 +61,6 @@ function AddListForm({
   const [customFolder, setCustomFolder] = useState('');
   const [isAddingFolder, setIsAddingFolder] = useState(false);
   const isSubmittingRef = useRef(false);
-  const hadKeyboardShownRef = useRef(false);
-  const titleRef = useRef(title);
-  const isAddingFolderRef = useRef(isAddingFolder);
-  const customFolderRef = useRef(customFolder);
-  const sheetCloseRef = useRef(sheetClose);
-
-  useEffect(() => {
-    titleRef.current = title;
-    isAddingFolderRef.current = isAddingFolder;
-    customFolderRef.current = customFolder;
-    sheetCloseRef.current = sheetClose;
-  }, [title, isAddingFolder, customFolder, sheetClose]);
-
-  useEffect(() => {
-    if (Platform.OS !== 'android') return;
-
-    const showSub = Keyboard.addListener('keyboardDidShow', () => {
-      hadKeyboardShownRef.current = true;
-    });
-    const hideSub = Keyboard.addListener('keyboardDidHide', () => {
-      if (
-        hadKeyboardShownRef.current &&
-        !isSubmittingRef.current &&
-        titleRef.current.trim().length === 0 &&
-        !isAddingFolderRef.current &&
-        customFolderRef.current.trim().length === 0
-      ) {
-        sheetCloseRef.current?.();
-      }
-    });
-
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-    };
-  }, []);
 
   const handleSave = () => {
     if (isSubmittingRef.current || !title.trim()) return;
@@ -213,7 +174,6 @@ function AddListForm({
             ]}
             onPress={() => {
               hapticLight();
-              animateLayout();
               setIsAddingFolder(prev => !prev);
             }}
           >
@@ -239,7 +199,9 @@ function AddListForm({
             maxLength={32}
           />
         )}
+      </BottomSheetScrollView>
 
+      <View style={[styles.stickyFooter, { borderTopColor: theme.border }]}>
         <TouchableOpacity
           style={[
             styles.submitBtn,
@@ -250,12 +212,13 @@ function AddListForm({
           ]}
           onPress={handleSave}
           disabled={!title.trim()}
+          accessibilityRole="button"
         >
           <Text style={[styles.submitText, { color: title.trim() ? theme.onPrimary : theme.textDim }]}>
             {t('lists.createList')}
           </Text>
         </TouchableOpacity>
-      </BottomSheetScrollView>
+      </View>
     </>
   );
 }
@@ -308,10 +271,18 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     marginBottom: 14,
   },
+  stickyFooter: {
+    flexShrink: 0,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 12,
+    marginTop: 6,
+  },
   submitBtn: {
-    paddingVertical: 14,
-    borderRadius: 18,
+    minHeight: 48,
+    paddingVertical: 13,
+    borderRadius: 16,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   submitText: {
     fontSize: 15,

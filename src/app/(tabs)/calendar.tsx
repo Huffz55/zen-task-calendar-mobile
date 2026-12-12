@@ -8,7 +8,6 @@ export default function CalendarRoute() {
   const { t } = useTranslation();
   const {
     theme,
-    currentStreak,
     customTags,
     selectedDate,
     setSelectedDate,
@@ -66,7 +65,6 @@ export default function CalendarRoute() {
   return (
     <CalendarScreen
       theme={theme}
-      currentStreak={currentStreak}
       customTags={customTags}
       selectedDate={selectedDate}
       todayStr={todayStr}

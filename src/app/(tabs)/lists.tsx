@@ -7,7 +7,6 @@ export default function ListsRoute() {
   const { t } = useTranslation();
   const {
     theme,
-    currentStreak,
     lists,
     unscheduledTasks,
     toggleTaskCompletion,
@@ -15,6 +14,9 @@ export default function ListsRoute() {
     workspaceResetCount,
     addList,
     updateListFolder,
+    removeFolderFromLists,
+    deleteListsByFolder,
+    restoreLists,
     handleDeleteList,
     addListItem,
     deleteListItem,
@@ -44,7 +46,6 @@ export default function ListsRoute() {
   return (
     <ListsScreen
       theme={theme}
-      currentStreak={currentStreak}
       lists={lists}
       unscheduledTasks={unscheduledTasks}
       onToggleUnscheduledTask={toggleTaskCompletion}
@@ -52,7 +53,11 @@ export default function ListsRoute() {
       workspaceResetCount={workspaceResetCount}
       onAddList={handleAddList}
       onUpdateListFolder={updateListFolder}
+      onRemoveFolderFromLists={removeFolderFromLists}
+      onDeleteListsByFolder={deleteListsByFolder}
+      onRestoreLists={restoreLists}
       onDeleteList={handleDeleteList}
+      onShowToast={showToast}
       onAddItem={addListItem}
       onDeleteItem={deleteListItem}
       onToggleItem={toggleListItem}

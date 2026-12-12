@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Pressable } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemeColors, withAlpha } from '../constants/colors';
 import { Header } from '../components/common/Header';
 import { ZenTimerView } from '../components/timer/ZenTimerView';
@@ -11,6 +12,7 @@ import { DayFocusStat, HeatmapDay } from '../hooks/useFocusStats';
 import { Ionicons } from '@expo/vector-icons';
 import { hapticLight } from '../hooks/useHaptics';
 import { animateLayout } from '../utils/animations';
+import { computeListBottomPadding } from '../utils/bottomSheetLayout';
 import { useSwipeTabNavigation } from '../hooks/useSwipeTabNavigation';
 import { formatDurationCompact, useTranslation } from '../i18n';
 
@@ -69,6 +71,11 @@ export function FocusScreen({
   onOpenSyncModal,
 }: FocusScreenProps) {
   const { t, language } = useTranslation();
+  const insets = useSafeAreaInsets();
+  const listBottomPadding = computeListBottomPadding({
+    bottomInset: insets.bottom,
+    hasFab: false,
+  });
   const [showHistory, setShowHistory] = useState(false);
   const swipeHandlers = useSwipeTabNavigation('focus');
 
@@ -76,7 +83,6 @@ export function FocusScreen({
     <View style={[styles.container, { backgroundColor: theme.background }]} {...swipeHandlers}>
       <Header
         theme={theme}
-        currentStreak={currentStreak}
         onOpenThemeModal={onOpenThemeModal}
         onOpenSettingsModal={onOpenSettingsModal}
         onOpenSyncModal={onOpenSyncModal}
@@ -84,8 +90,12 @@ export function FocusScreen({
       />
 
       <ScrollView
+        style={styles.scrollView}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: listBottomPadding },
+        ]}
       >
         {/* Linked Focus Target Banner */}
         {activeFocusTask && (
@@ -329,9 +339,11 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
+  scrollView: {
+    flex: 1,
+  },
   scrollContent: {
     paddingTop: 10,
-    paddingBottom: 36,
   },
   targetBanner: {
     flexDirection: 'row',

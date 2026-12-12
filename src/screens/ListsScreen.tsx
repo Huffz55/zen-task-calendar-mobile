@@ -10,24 +10,26 @@ import {
   Platform,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { CustomList, Task } from '../types';
-import { ThemeColors } from '../constants/colors';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppToast, CustomList, Task } from '../types';
+import { ThemeColors, withAlpha } from '../constants/colors';
 import { CUSTOM_FOLDERS_STORAGE_KEY } from '../services/storage/taskStorage';
 import { safeJsonParse, sanitizeText } from '../services/validation/validator';
 import { Header } from '../components/common/Header';
 import { ListCard } from '../components/lists/ListCard';
 import { AddListModal } from '../components/lists/AddListModal';
 import { CloseButton } from '../components/common/CloseButton';
+import { ConfirmActionModal, type ConfirmActionOption } from '../components/common/ConfirmActionModal';
 import { BottomSheetScrollView, SwipeableBottomSheet, useBottomSheetClose } from '../components/common/SwipeableBottomSheet';
 import { Ionicons } from '@expo/vector-icons';
-import { hapticLight, hapticSelection } from '../hooks/useHaptics';
+import { hapticLight, hapticSelection, hapticWarning } from '../hooks/useHaptics';
 import { animateLayout } from '../utils/animations';
+import { computeListBottomPadding } from '../utils/bottomSheetLayout';
 import { useSwipeTabNavigation } from '../hooks/useSwipeTabNavigation';
 import { useTranslation } from '../i18n';
 
 interface ListsScreenProps {
   theme: ThemeColors;
-  currentStreak: number;
   lists: CustomList[];
   unscheduledTasks?: Task[];
   onToggleUnscheduledTask?: (taskId: string, dateStr: string) => void;
@@ -35,7 +37,11 @@ interface ListsScreenProps {
   workspaceResetCount?: number;
   onAddList: (title: string, folder?: string) => void;
   onUpdateListFolder?: (listId: string, folder?: string) => void;
+  onRemoveFolderFromLists?: (folderName: string) => void;
+  onDeleteListsByFolder?: (folderName: string) => void;
+  onRestoreLists?: (listsToRestore: CustomList[]) => void;
   onDeleteList: (listId: string) => void;
+  onShowToast?: (toast: AppToast) => void;
   onAddItem: (listId: string, text: string) => void;
   onDeleteItem: (listId: string, itemId: string) => void;
   onToggleItem: (listId: string, itemId: string) => void;
@@ -46,7 +52,6 @@ interface ListsScreenProps {
 
 export function ListsScreen({
   theme,
-  currentStreak,
   lists,
   unscheduledTasks = [],
   onToggleUnscheduledTask,
@@ -54,7 +59,11 @@ export function ListsScreen({
   workspaceResetCount = 0,
   onAddList,
   onUpdateListFolder,
+  onRemoveFolderFromLists,
+  onDeleteListsByFolder,
+  onRestoreLists,
   onDeleteList,
+  onShowToast,
   onAddItem,
   onDeleteItem,
   onToggleItem,
@@ -63,12 +72,19 @@ export function ListsScreen({
   onOpenSyncModal,
 }: ListsScreenProps) {
   const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
+  const listBottomPadding = computeListBottomPadding({
+    bottomInset: insets.bottom,
+    hasFab: false,
+  });
   const [isAddListOpen, setIsAddListOpen] = useState(false);
   const [selectedFolder, setSelectedFolder] = useState<string>('ALL');
   const [savedFolders, setSavedFolders] = useState<string[]>([]);
   const [isAddFolderOpen, setIsAddFolderOpen] = useState(false);
   const [newFolderName, setNewFolderName] = useState('');
   const [movingList, setMovingList] = useState<CustomList | null>(null);
+  const [listToDelete, setListToDelete] = useState<CustomList | null>(null);
+  const [folderToDelete, setFolderToDelete] = useState<string | null>(null);
   const folderSubmittingRef = useRef(false);
   const swipeHandlers = useSwipeTabNavigation('lists');
 
@@ -150,6 +166,113 @@ export function ListsScreen({
     setMovingList(l);
   }, []);
 
+  const handleRequestDeleteList = useCallback((list: CustomList) => {
+    setListToDelete(list);
+  }, []);
+
+  const handleDeleteFolderConfirmed = useCallback(
+    (folderName: string, mode: 'folder-only' | 'with-lists') => {
+      const affectedLists = lists
+        .filter(l => l.folder === folderName)
+        .map(l => ({ ...l, items: l.items.map(item => ({ ...item })) }));
+      const prevSavedFolders = [...savedFolders];
+      const nextSavedFolders = savedFolders.filter(f => f !== folderName);
+
+      setSavedFolders(nextSavedFolders);
+      AsyncStorage.setItem(CUSTOM_FOLDERS_STORAGE_KEY, JSON.stringify(nextSavedFolders)).catch(() => {});
+
+      if (mode === 'with-lists') {
+        onDeleteListsByFolder?.(folderName);
+      } else {
+        onRemoveFolderFromLists?.(folderName);
+      }
+
+      if (selectedFolder === folderName) {
+        setSelectedFolder('ALL');
+      }
+
+      onShowToast?.({
+        type: 'undo',
+        title: t('toasts.folderDeletedTitle'),
+        message: t('toasts.folderDeletedMessage', { folder: folderName }),
+        actionLabel: t('common.undo'),
+        onAction: () => {
+          const restoredFolders = Array.from(new Set([...prevSavedFolders, folderName]));
+          setSavedFolders(restoredFolders);
+          AsyncStorage.setItem(CUSTOM_FOLDERS_STORAGE_KEY, JSON.stringify(restoredFolders)).catch(() => {});
+          if (affectedLists.length > 0) {
+            onRestoreLists?.(affectedLists);
+          }
+        },
+      });
+    },
+    [
+      lists,
+      onDeleteListsByFolder,
+      onRemoveFolderFromLists,
+      onRestoreLists,
+      onShowToast,
+      savedFolders,
+      selectedFolder,
+      t,
+    ]
+  );
+
+  const folderDeleteListCount = useMemo(
+    () => (folderToDelete ? lists.filter(l => l.folder === folderToDelete).length : 0),
+    [folderToDelete, lists]
+  );
+
+  const folderDeleteOptions = useMemo<ConfirmActionOption[]>(() => {
+    if (!folderToDelete) return [];
+    if (folderDeleteListCount === 0) {
+      return [
+        {
+          label: t('lists.deleteFolderButton'),
+          variant: 'destructive',
+          onPress: () => handleDeleteFolderConfirmed(folderToDelete, 'folder-only'),
+        },
+      ];
+    }
+    return [
+      {
+        label: t('lists.deleteFolderOnly'),
+        variant: 'default',
+        onPress: () => handleDeleteFolderConfirmed(folderToDelete, 'folder-only'),
+      },
+      {
+        label: t('lists.deleteFolderAndLists'),
+        variant: 'destructive',
+        onPress: () => handleDeleteFolderConfirmed(folderToDelete, 'with-lists'),
+      },
+    ];
+  }, [folderDeleteListCount, folderToDelete, handleDeleteFolderConfirmed, t]);
+
+  const listDeleteMessage = useMemo(() => {
+    if (!listToDelete) return '';
+    const count = listToDelete.items.length;
+    if (count === 0) {
+      return t('lists.deleteConfirmEmpty', { title: listToDelete.title });
+    }
+    return t(count === 1 ? 'lists.deleteConfirmOne' : 'lists.deleteConfirmOther', {
+      title: listToDelete.title,
+      count,
+    });
+  }, [listToDelete, t]);
+
+  const folderDeleteMessage = useMemo(() => {
+    if (!folderToDelete) return '';
+    if (folderDeleteListCount === 0) {
+      return t('lists.deleteFolderEmptyPrompt', { folder: folderToDelete });
+    }
+    return t(
+      folderDeleteListCount === 1
+        ? 'lists.deleteFolderWithListsOne'
+        : 'lists.deleteFolderWithListsOther',
+      { folder: folderToDelete, count: folderDeleteListCount }
+    );
+  }, [folderDeleteListCount, folderToDelete, t]);
+
   return (
     <KeyboardAvoidingView
       style={[styles.container, { backgroundColor: theme.background }]}
@@ -158,7 +281,6 @@ export function ListsScreen({
     >
       <Header
         theme={theme}
-        currentStreak={currentStreak}
         onOpenThemeModal={onOpenThemeModal}
         onOpenSettingsModal={onOpenSettingsModal}
         onOpenSyncModal={onOpenSyncModal}
@@ -166,10 +288,14 @@ export function ListsScreen({
       />
 
       <ScrollView
+        style={styles.scrollView}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: listBottomPadding },
+        ]}
       >
         {/* Folders Grid */}
         <View style={styles.foldersSection}>
@@ -238,6 +364,11 @@ export function ListsScreen({
                     animateLayout();
                     setSelectedFolder(isActive ? 'ALL' : folder);
                   }}
+                  onLongPress={() => {
+                    hapticWarning();
+                    setFolderToDelete(folder);
+                  }}
+                  delayLongPress={380}
                   activeOpacity={0.75}
                   accessibilityRole="button"
                   accessibilityState={{ selected: isActive }}
@@ -292,6 +423,57 @@ export function ListsScreen({
               </Text>
             </TouchableOpacity>
           </View>
+
+          {selectedFolder !== 'ALL' && (
+            <View
+              style={[
+                styles.activeFolderBar,
+                {
+                  backgroundColor: theme.surface,
+                  borderColor: theme.border,
+                },
+              ]}
+            >
+              <View style={styles.activeFolderInfo}>
+                <Ionicons name="folder-open" size={16} color={theme.primary} />
+                <Text
+                  style={[styles.activeFolderName, { color: theme.text }]}
+                  numberOfLines={1}
+                  ellipsizeMode="tail"
+                >
+                  {selectedFolder}
+                </Text>
+                <View style={[styles.activeFolderBadge, { backgroundColor: theme.surfaceMuted }]}>
+                  <Text style={[styles.activeFolderCount, { color: theme.textDim }]}>
+                    {filteredLists.length}
+                  </Text>
+                </View>
+              </View>
+
+              <TouchableOpacity
+                style={[
+                  styles.deleteFolderChip,
+                  {
+                    backgroundColor: withAlpha(theme.danger, theme.isDark ? 0.16 : 0.08),
+                    borderColor: withAlpha(theme.danger, theme.isDark ? 0.34 : 0.2),
+                  },
+                ]}
+                onPress={() => {
+                  hapticWarning();
+                  setFolderToDelete(selectedFolder);
+                }}
+                activeOpacity={0.78}
+                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                accessibilityRole="button"
+                accessibilityLabel={t('lists.a11yDeleteFolder', { folder: selectedFolder })}
+              >
+                <Ionicons name="trash-outline" size={14} color={theme.danger} />
+                <Text style={[styles.deleteFolderChipText, { color: theme.danger }]} numberOfLines={1}>
+                  {t('lists.deleteFolderButton')}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          )}
         </View>
 
         {/* Top Add List Button */}
@@ -325,6 +507,7 @@ export function ListsScreen({
                 onAddItem={onAddItem}
                 onDeleteItem={onDeleteItem}
                 onDeleteList={onDeleteList}
+                onRequestDeleteList={handleRequestDeleteList}
                 onMoveFolder={onUpdateListFolder ? handleMoveFolderRequest : undefined}
               />
             ))}
@@ -380,11 +563,12 @@ export function ListsScreen({
                         </Text>
                         {onDeleteUnscheduledTask && (
                           <TouchableOpacity
+                            style={styles.unscheduledDeleteBtn}
                             onPress={() => {
                               hapticLight();
                               onDeleteUnscheduledTask(task.id);
                             }}
-                            hitSlop={{ top: 16, bottom: 16, left: 16, right: 16 }}
+                            hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
                             accessibilityRole="button"
                             accessibilityLabel={t('lists.a11yDeleteItem', { item: task.title })}
                           >
@@ -464,6 +648,36 @@ export function ListsScreen({
           }}
         />
       </SwipeableBottomSheet>
+
+      {/* Delete List Confirmation Modal */}
+      <ConfirmActionModal
+        visible={listToDelete !== null}
+        title={t('lists.deleteConfirmTitle')}
+        message={listDeleteMessage}
+        theme={theme}
+        onClose={() => setListToDelete(null)}
+        options={
+          listToDelete
+            ? [
+                {
+                  label: t('common.delete'),
+                  variant: 'destructive',
+                  onPress: () => onDeleteList(listToDelete.id),
+                },
+              ]
+            : []
+        }
+      />
+
+      {/* Delete Folder Confirmation Modal */}
+      <ConfirmActionModal
+        visible={folderToDelete !== null}
+        title={t('lists.deleteFolderTitle')}
+        message={folderDeleteMessage}
+        theme={theme}
+        onClose={() => setFolderToDelete(null)}
+        options={folderDeleteOptions}
+      />
     </KeyboardAvoidingView>
   );
 }
@@ -616,10 +830,12 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
+  scrollView: {
+    flex: 1,
+  },
   scrollContent: {
     paddingHorizontal: 20,
     paddingTop: 14,
-    paddingBottom: 36,
   },
   foldersSection: {
     marginBottom: 14,
@@ -655,6 +871,54 @@ const styles = StyleSheet.create({
   },
   folderName: {
     fontSize: 13,
+    fontWeight: '600',
+  },
+  activeFolderBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    marginTop: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  activeFolderInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1,
+    minWidth: 0,
+  },
+  activeFolderName: {
+    fontSize: 14,
+    fontWeight: '700',
+    flexShrink: 1,
+  },
+  activeFolderBadge: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 9,
+  },
+  activeFolderCount: {
+    fontSize: 11,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  deleteFolderChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    minHeight: 34,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 11,
+    borderWidth: 1,
+    flexShrink: 0,
+  },
+  deleteFolderChipText: {
+    fontSize: 12,
     fontWeight: '600',
   },
   newListBar: {
@@ -777,7 +1041,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    minHeight: 28,
+    minHeight: 38,
+  },
+  unscheduledDeleteBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   unscheduledCheckbox: {
     width: 20,

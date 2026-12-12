@@ -67,12 +67,41 @@ export function useLists(storage: IListStorage = defaultListStorage) {
     setLists(prev => prev.filter(l => l.id !== listId));
   }, []);
 
+  const removeFolderFromLists = useCallback((folderName: string) => {
+    const clean = folderName.trim();
+    if (!clean) return;
+    springLayout();
+    setLists(prev =>
+      prev.map(list =>
+        list.folder === clean ? { ...list, folder: undefined } : list
+      )
+    );
+  }, []);
+
+  const deleteListsByFolder = useCallback((folderName: string) => {
+    const clean = folderName.trim();
+    if (!clean) return;
+    springLayout();
+    setLists(prev => prev.filter(list => list.folder !== clean));
+  }, []);
+
   const restoreList = useCallback((list: CustomList) => {
     setLists(prev => {
       if (prev.some(l => l.id === list.id)) {
         return prev.map(l => l.id === list.id ? list : l);
       }
       return [...prev, list];
+    });
+  }, []);
+
+  const restoreLists = useCallback((listsToRestore: CustomList[]) => {
+    if (listsToRestore.length === 0) return;
+    setLists(prev => {
+      const byId = new Map(listsToRestore.map(item => [item.id, item]));
+      const updated = prev.map(item => byId.get(item.id) ?? item);
+      const existingIds = new Set(prev.map(item => item.id));
+      const missing = listsToRestore.filter(item => !existingIds.has(item.id));
+      return [...updated, ...missing];
     });
   }, []);
 
@@ -130,7 +159,10 @@ export function useLists(storage: IListStorage = defaultListStorage) {
     updateListFolder,
     clearAllLists,
     deleteList,
+    removeFolderFromLists,
+    deleteListsByFolder,
     restoreList,
+    restoreLists,
     addListItem,
     deleteListItem,
     toggleListItem,

@@ -148,6 +148,9 @@ interface AppContextValue {
   lists: CustomList[];
   addList: (title: string, folder?: string) => CustomList | undefined;
   updateListFolder: (listId: string, folder?: string) => void;
+  removeFolderFromLists: (folderName: string) => void;
+  deleteListsByFolder: (folderName: string) => void;
+  restoreLists: (listsToRestore: CustomList[]) => void;
   addListItem: (listId: string, text: string) => void;
   deleteListItem: (listId: string, itemId: string) => void;
   toggleListItem: (listId: string, itemId: string) => void;
@@ -384,7 +387,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     updateListFolder,
     clearAllLists,
     deleteList,
+    removeFolderFromLists,
+    deleteListsByFolder,
     restoreList,
+    restoreLists,
     addListItem,
     deleteListItem,
     toggleListItem,
@@ -960,6 +966,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       lists,
       addList,
       updateListFolder,
+      removeFolderFromLists,
+      deleteListsByFolder,
+      restoreLists,
       addListItem,
       deleteListItem,
       toggleListItem,
@@ -1026,6 +1035,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       lists,
       addList,
       updateListFolder,
+      removeFolderFromLists,
+      deleteListsByFolder,
+      restoreLists,
       addListItem,
       deleteListItem,
       toggleListItem,

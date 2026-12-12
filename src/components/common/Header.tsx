@@ -8,7 +8,6 @@ import { useTranslation } from '../../i18n';
 
 interface HeaderProps {
   theme: ThemeColors;
-  currentStreak: number;
   onOpenThemeModal: () => void;
   onOpenSettingsModal?: () => void;
   onOpenSyncModal?: () => void;
@@ -19,7 +18,6 @@ interface HeaderProps {
 
 export const Header = memo(function Header({
   theme,
-  currentStreak,
   onOpenThemeModal,
   onOpenSettingsModal,
   onOpenSyncModal,
@@ -35,30 +33,18 @@ export const Header = memo(function Header({
   return (
     <View style={[styles.container, { borderBottomColor: theme.border, paddingTop: safeTopPadding }]}>
       <View style={styles.left}>
-        {(Boolean(subtitle) || currentStreak > 0) && (
+        {subtitle ? (
           <View style={styles.greetingRow}>
-            {subtitle ? (
-              <Text
-                style={[styles.subtitle, { color: theme.textSecondary }]}
-                numberOfLines={1}
-                ellipsizeMode="tail"
-                maxFontSizeMultiplier={1.35}
-              >
-                {subtitle}
-              </Text>
-            ) : null}
-            {currentStreak > 0 && (
-              <View style={[styles.streakBadge, { backgroundColor: theme.primaryLight }]}>
-                <Ionicons name="flame-outline" size={12} color={theme.primary} />
-                <Text style={[styles.streakText, { color: theme.primary }]} maxFontSizeMultiplier={1.35}>
-                  {t(currentStreak === 1 ? 'header.streakOne' : 'header.streakOther', {
-                    count: currentStreak,
-                  })}
-                </Text>
-              </View>
-            )}
+            <Text
+              style={[styles.subtitle, { color: theme.textSecondary }]}
+              numberOfLines={1}
+              ellipsizeMode="tail"
+              maxFontSizeMultiplier={1.35}
+            >
+              {subtitle}
+            </Text>
           </View>
-        )}
+        ) : null}
         <Text
           style={[styles.title, { color: theme.text }]}
           numberOfLines={1}
@@ -171,20 +157,6 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     letterSpacing: 0.2,
     flexShrink: 1,
-  },
-  streakBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 12,
-    flexShrink: 0,
-  },
-  streakText: {
-    fontSize: 11,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
   },
   title: {
     fontSize: 22,

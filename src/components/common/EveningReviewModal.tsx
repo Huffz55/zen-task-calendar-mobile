@@ -29,7 +29,6 @@ interface EveningReviewModalProps {
   completedTasks: number;
   totalTasks: number;
   focusSeconds: number;
-  currentStreak: number;
   overdueCount: number;
   onRollover: () => void;
 }
@@ -48,7 +47,6 @@ export function EveningReviewModal(props: EveningReviewModalProps) {
       completedTasks={props.completedTasks}
       totalTasks={props.totalTasks}
       focusSeconds={props.focusSeconds}
-      currentStreak={props.currentStreak}
       overdueCount={props.overdueCount}
       onRollover={props.onRollover}
     />
@@ -61,7 +59,6 @@ function EveningReviewContent({
   completedTasks,
   totalTasks,
   focusSeconds,
-  currentStreak,
   overdueCount,
   onRollover,
 }: Omit<EveningReviewModalProps, 'isOpen'>) {
@@ -233,16 +230,6 @@ function EveningReviewContent({
               </Text>
               <Text style={[styles.kpiLabel, { color: theme.textDim }]} maxFontSizeMultiplier={1.35}>
                 {t('eveningReview.focusTime')}
-              </Text>
-            </View>
-
-            <View style={[styles.kpiCard, { backgroundColor: theme.surfaceMuted, borderColor: theme.border }]}>
-              <Ionicons name="flame-outline" size={16} color={theme.warning} />
-              <Text style={[styles.kpiValue, { color: theme.text }]} maxFontSizeMultiplier={1.35}>
-                {currentStreak}{t('units.dayShort')}
-              </Text>
-              <Text style={[styles.kpiLabel, { color: theme.textDim }]} maxFontSizeMultiplier={1.35}>
-                {t('eveningReview.streak')}
               </Text>
             </View>
           </View>

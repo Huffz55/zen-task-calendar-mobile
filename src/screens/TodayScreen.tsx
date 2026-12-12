@@ -10,6 +10,7 @@ import {
   Platform,
   type ListRenderItemInfo,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppToast, CustomTag, DailyTask, RecurrenceType, TaskTag, Subtask } from '../types';
 import { ThemeColors, withAlpha } from '../constants/colors';
 import { Header } from '../components/common/Header';
@@ -25,13 +26,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { hapticLight, hapticSuccess } from '../hooks/useHaptics';
 import { playWaterDrop } from '../services/audio/audioService';
 import { animateLayout } from '../utils/animations';
+import { computeListBottomPadding } from '../utils/bottomSheetLayout';
 import { normalizeSearchText } from '../utils/localeText';
 import { useSwipeTabNavigation } from '../hooks/useSwipeTabNavigation';
 import { useTranslation } from '../i18n';
 
 interface TodayScreenProps {
   theme: ThemeColors;
-  currentStreak: number;
   tasks: DailyTask[];
   customTags?: CustomTag[];
   selectedDate: Date;
@@ -82,7 +83,6 @@ interface TodayScreenProps {
 
 export function TodayScreen({
   theme,
-  currentStreak,
   tasks,
   customTags,
   selectedDate,
@@ -111,6 +111,11 @@ export function TodayScreen({
   todayFocusSeconds = 0,
 }: TodayScreenProps) {
   const { t, language, dateLocale } = useTranslation();
+  const insets = useSafeAreaInsets();
+  const listBottomPadding = computeListBottomPadding({
+    bottomInset: insets.bottom,
+    hasFab: true,
+  });
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [taskToDelete, setTaskToDelete] = useState<DailyTask | null>(null);
   const [taskToEdit, setTaskToEdit] = useState<DailyTask | null>(null);
@@ -371,7 +376,6 @@ export function TodayScreen({
       {/* Header */}
       <Header
         theme={theme}
-        currentStreak={currentStreak}
         onOpenThemeModal={onOpenThemeModal}
         onOpenSettingsModal={onOpenSettingsModal}
         onOpenSyncModal={onOpenSyncModal}
@@ -390,6 +394,7 @@ export function TodayScreen({
       />
 
       <FlatList
+        style={styles.list}
         data={filteredTasks}
         keyExtractor={keyExtractor}
         renderItem={renderTaskItem}
@@ -398,11 +403,13 @@ export function TodayScreen({
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        contentContainerStyle={styles.scrollContent}
-        initialNumToRender={12}
-        maxToRenderPerBatch={10}
-        windowSize={7}
-        removeClippedSubviews={Platform.OS === 'android'}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: listBottomPadding },
+        ]}
+        initialNumToRender={15}
+        maxToRenderPerBatch={12}
+        windowSize={11}
       />
 
       {/* Floating Action Button (+) */}
@@ -464,7 +471,6 @@ export function TodayScreen({
           completedTasks={completedTasks}
           totalTasks={totalTasks}
           focusSeconds={todayFocusSeconds}
-          currentStreak={currentStreak}
           overdueCount={overdueCount}
           onRollover={onRolloverTasks}
         />
@@ -477,10 +483,12 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
+  list: {
+    flex: 1,
+  },
   scrollContent: {
     paddingHorizontal: 20,
     paddingTop: 10,
-    paddingBottom: 96,
   },
   rolloverBanner: {
     flexDirection: 'row',
@@ -567,14 +575,19 @@ const styles = StyleSheet.create({
   },
   fab: {
     position: 'absolute',
-    bottom: 22,
+    bottom: 20,
     right: 20,
-    width: 58,
-    height: 58,
-    borderRadius: 29,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.16,
+    shadowRadius: 10,
+    elevation: 5,
   },
   filterEmptyContainer: {
     alignItems: 'center',

@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   BackHandler,
+  FlatList,
   View,
   Text,
   StyleSheet,
-  ScrollView,
   TouchableOpacity,
   KeyboardAvoidingView,
   Platform,
+  type ListRenderItemInfo,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppToast, CustomTag, DailyTask, RecurrenceType, TaskTag, Subtask } from '../types';
 import { ThemeColors } from '../constants/colors';
 import { Header } from '../components/common/Header';
@@ -22,13 +24,13 @@ import { format } from 'date-fns';
 import { Ionicons } from '@expo/vector-icons';
 import { hapticLight } from '../hooks/useHaptics';
 import { animateLayout } from '../utils/animations';
+import { computeListBottomPadding } from '../utils/bottomSheetLayout';
 import { normalizeSearchText } from '../utils/localeText';
 import { useSwipeTabNavigation } from '../hooks/useSwipeTabNavigation';
 import { useTranslation } from '../i18n';
 
 interface CalendarScreenProps {
   theme: ThemeColors;
-  currentStreak: number;
   customTags?: CustomTag[];
   selectedDate: Date;
   todayStr?: string;
@@ -73,7 +75,6 @@ interface CalendarScreenProps {
 
 export function CalendarScreen({
   theme,
-  currentStreak,
   customTags,
   selectedDate,
   todayStr,
@@ -96,6 +97,11 @@ export function CalendarScreen({
   onOpenSyncModal,
 }: CalendarScreenProps) {
   const { t, language, dateLocale } = useTranslation();
+  const insets = useSafeAreaInsets();
+  const listBottomPadding = computeListBottomPadding({
+    bottomInset: insets.bottom,
+    hasFab: false,
+  });
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [taskToDelete, setTaskToDelete] = useState<DailyTask | null>(null);
   const [taskToEdit, setTaskToEdit] = useState<DailyTask | null>(null);
@@ -165,27 +171,45 @@ export function CalendarScreen({
 
   const swipeHandlers = useSwipeTabNavigation('calendar');
 
-  return (
-    <KeyboardAvoidingView
-      style={[styles.container, { backgroundColor: theme.background }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      {...swipeHandlers}
-    >
-      <Header
-        theme={theme}
-        currentStreak={currentStreak}
-        onOpenThemeModal={onOpenThemeModal}
-        onOpenSettingsModal={onOpenSettingsModal}
-        onOpenSyncModal={onOpenSyncModal}
-        title={t('calendar.title')}
-      />
+  const keyExtractor = useCallback((item: DailyTask) => item.id, []);
 
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        contentContainerStyle={styles.scrollContent}
-      >
+  const renderTaskItem = useCallback(
+    ({ item }: ListRenderItemInfo<DailyTask>) => (
+      <View style={styles.taskItemWrap}>
+        <TaskCard
+          task={item}
+          theme={theme}
+          customTags={customTags}
+          onToggle={onToggleTask}
+          onDelete={handleDeleteRequest}
+          onEdit={handleEditRequest}
+          onTogglePin={onTogglePin}
+          onDeferTask={onDeferTask ? handleDeferForDate : undefined}
+          onToggleSubtask={onToggleSubtask}
+          onStartFocus={onStartFocus}
+          onShowToast={onShowToast}
+        />
+      </View>
+    ),
+    [
+      theme,
+      customTags,
+      onToggleTask,
+      handleDeleteRequest,
+      handleEditRequest,
+      onTogglePin,
+      onDeferTask,
+      handleDeferForDate,
+      onToggleSubtask,
+      onStartFocus,
+      onShowToast,
+    ]
+  );
+
+  // Memoized React element preserves TextInput focus inside TaskFilterBar across re-renders
+  const listHeaderElement = useMemo(
+    () => (
+      <>
         {/* Month Calendar Grid */}
         <CalendarGrid
           selectedDate={selectedDate}
@@ -197,7 +221,7 @@ export function CalendarScreen({
 
         {/* Selected Day Agenda Header */}
         <View style={styles.agendaHeader}>
-          <View style={{ flex: 1, marginRight: 12 }}>
+          <View style={styles.agendaTitleWrap}>
             <Text style={[styles.agendaTitle, { color: theme.text }]} numberOfLines={1} ellipsizeMode="tail" maxFontSizeMultiplier={1.35}>
               {format(selectedDate, t('dates.fullWeekdayMonthDay'), { locale: dateLocale })}
             </Text>
@@ -239,57 +263,92 @@ export function CalendarScreen({
             />
           </View>
         )}
+      </>
+    ),
+    [
+      selectedDate,
+      todayStr,
+      handleSelectDateSmooth,
+      getTaskCountForDate,
+      theme,
+      t,
+      dateLocale,
+      dayTasks.length,
+      searchQuery,
+      selectedTag,
+      tagCounts,
+      customTags,
+    ]
+  );
 
-        {/* Selected Day Tasks */}
-        <View style={styles.tasksList}>
-          {dayTasks.length > 0 ? (
-            filteredTasks.length > 0 ? (
-              filteredTasks.map(task => (
-                <TaskCard
-                  key={task.id}
-                  task={task}
-                  theme={theme}
-                  customTags={customTags}
-                  onToggle={onToggleTask}
-                  onDelete={handleDeleteRequest}
-                  onEdit={handleEditRequest}
-                  onTogglePin={onTogglePin}
-                  onDeferTask={onDeferTask ? handleDeferForDate : undefined}
-                  onToggleSubtask={onToggleSubtask}
-                  onStartFocus={onStartFocus}
-                  onShowToast={onShowToast}
-                />
-              ))
-            ) : (
-              <View style={[styles.filterEmptyCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-                <Ionicons name="search-outline" size={28} color={theme.textDim} style={{ marginBottom: 6 }} />
-                <Text style={[styles.filterEmptyTitle, { color: theme.text }]}>{t('calendar.noMatchingTasks')}</Text>
-                <TouchableOpacity
-                  style={[styles.clearBtn, { backgroundColor: theme.primaryLight, borderColor: theme.border }]}
-                  onPress={() => {
-                    hapticLight();
-                    animateLayout();
-                    setSearchQuery('');
-                    setSelectedTag('all');
-                  }}
-                  accessibilityRole="button"
-                >
-                  <Text style={[styles.clearBtnText, { color: theme.primary }]}>{t('calendar.clearFilter')}</Text>
-                </TouchableOpacity>
-              </View>
-            )
-          ) : (
-            <View style={styles.emptyContainer}>
-              <Text style={[styles.emptyTitle, { color: theme.text }]}>
-                {t('calendar.emptyDateTitle')}
-              </Text>
-              <Text style={[styles.emptySubtitle, { color: theme.textMuted }]} numberOfLines={2}>
-                {t('calendar.emptyDateSubtitle')}
-              </Text>
-            </View>
-          )}
+  const listEmptyElement = useMemo(() => {
+    if (dayTasks.length > 0) {
+      return (
+        <View style={styles.taskItemWrap}>
+          <View style={[styles.filterEmptyCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+            <Ionicons name="search-outline" size={28} color={theme.textDim} style={{ marginBottom: 6 }} />
+            <Text style={[styles.filterEmptyTitle, { color: theme.text }]}>{t('calendar.noMatchingTasks')}</Text>
+            <TouchableOpacity
+              style={[styles.clearBtn, { backgroundColor: theme.primaryLight, borderColor: theme.border }]}
+              onPress={() => {
+                hapticLight();
+                animateLayout();
+                setSearchQuery('');
+                setSelectedTag('all');
+              }}
+              accessibilityRole="button"
+            >
+              <Text style={[styles.clearBtnText, { color: theme.primary }]}>{t('calendar.clearFilter')}</Text>
+            </TouchableOpacity>
+          </View>
         </View>
-      </ScrollView>
+      );
+    }
+
+    return (
+      <View style={styles.emptyContainer}>
+        <Text style={[styles.emptyTitle, { color: theme.text }]}>
+          {t('calendar.emptyDateTitle')}
+        </Text>
+        <Text style={[styles.emptySubtitle, { color: theme.textMuted }]} numberOfLines={2}>
+          {t('calendar.emptyDateSubtitle')}
+        </Text>
+      </View>
+    );
+  }, [dayTasks.length, theme, t]);
+
+  return (
+    <KeyboardAvoidingView
+      style={[styles.container, { backgroundColor: theme.background }]}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      {...swipeHandlers}
+    >
+      <Header
+        theme={theme}
+        onOpenThemeModal={onOpenThemeModal}
+        onOpenSettingsModal={onOpenSettingsModal}
+        onOpenSyncModal={onOpenSyncModal}
+        title={t('calendar.title')}
+      />
+
+      <FlatList
+        style={styles.list}
+        data={filteredTasks}
+        keyExtractor={keyExtractor}
+        renderItem={renderTaskItem}
+        ListHeaderComponent={listHeaderElement}
+        ListEmptyComponent={listEmptyElement}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: listBottomPadding },
+        ]}
+        initialNumToRender={15}
+        maxToRenderPerBatch={12}
+        windowSize={11}
+      />
 
       {/* Add Task Modal */}
       <AddTaskModal
@@ -328,9 +387,11 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
+  list: {
+    flex: 1,
+  },
   scrollContent: {
     paddingTop: 10,
-    paddingBottom: 32,
   },
   agendaHeader: {
     flexDirection: 'row',
@@ -339,6 +400,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     marginTop: 6,
     marginBottom: 12,
+  },
+  agendaTitleWrap: {
+    flex: 1,
+    marginRight: 12,
   },
   agendaTitle: {
     fontSize: 16,
@@ -363,7 +428,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
   },
-  tasksList: {
+  taskItemWrap: {
     paddingHorizontal: 20,
   },
   emptyContainer: {

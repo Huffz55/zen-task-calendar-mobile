@@ -1,5 +1,5 @@
 import { memo, useState, useEffect, useRef } from 'react';
-import { Alert, View, Text, StyleSheet, TouchableOpacity, TextInput, Animated } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, TextInput, Animated } from 'react-native';
 import { CustomList } from '../../types';
 import { ThemeColors } from '../../constants/colors';
 import { router } from 'expo-router';
@@ -16,6 +16,7 @@ interface ListCardProps {
   onAddItem: (listId: string, text: string) => void;
   onDeleteItem: (listId: string, itemId: string) => void;
   onDeleteList: (listId: string) => void;
+  onRequestDeleteList?: (list: CustomList) => void;
   onMoveFolder?: (list: CustomList) => void;
 }
 
@@ -26,6 +27,7 @@ export const ListCard = memo(function ListCard({
   onAddItem,
   onDeleteItem,
   onDeleteList,
+  onRequestDeleteList,
   onMoveFolder,
 }: ListCardProps) {
   const { t } = useTranslation();
@@ -62,25 +64,11 @@ export const ListCard = memo(function ListCard({
 
   const handleDeletePress = () => {
     hapticWarning();
-    if (totalItems === 0) {
-      onDeleteList(list.id);
+    if (onRequestDeleteList) {
+      onRequestDeleteList(list);
       return;
     }
-    Alert.alert(
-      t('lists.deleteConfirmTitle'),
-      t(totalItems === 1 ? 'lists.deleteConfirmOne' : 'lists.deleteConfirmOther', {
-        title: list.title,
-        count: totalItems,
-      }),
-      [
-        { text: t('common.cancel'), style: 'cancel' },
-        {
-          text: t('common.delete'),
-          style: 'destructive',
-          onPress: () => onDeleteList(list.id),
-        },
-      ]
-    );
+    onDeleteList(list.id);
   };
 
   const translateY = enterAnim.interpolate({
@@ -134,8 +122,8 @@ export const ListCard = memo(function ListCard({
                 hapticLight();
                 onMoveFolder(list);
               }}
-              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              style={{ padding: 4 }}
+              hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}
+              style={styles.actionBtn}
               accessibilityRole="button"
               accessibilityLabel={t('lists.a11yMoveFolder')}
             >
@@ -148,8 +136,8 @@ export const ListCard = memo(function ListCard({
               hapticLight();
               router.push({ pathname: '/list/[id]', params: { id: list.id } });
             }}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-            style={{ padding: 4 }}
+            hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}
+            style={styles.actionBtn}
             accessibilityRole="button"
             accessibilityLabel={t('lists.a11yOpenList')}
           >
@@ -158,8 +146,8 @@ export const ListCard = memo(function ListCard({
 
           <TouchableOpacity
             onPress={handleDeletePress}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-            style={{ padding: 4 }}
+            hitSlop={{ top: 4, bottom: 4, left: 2, right: 4 }}
+            style={styles.actionBtn}
             accessibilityRole="button"
             accessibilityLabel={t('lists.a11yDeleteList')}
           >
@@ -233,11 +221,12 @@ export const ListCard = memo(function ListCard({
               </Text>
 
               <TouchableOpacity
+                style={styles.itemDeleteBtn}
                 onPress={() => {
                   hapticLight();
                   onDeleteItem(list.id, item.id);
                 }}
-                hitSlop={{ top: 16, bottom: 16, left: 16, right: 16 }}
+                hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
                 accessibilityRole="button"
                 accessibilityLabel={t('lists.a11yDeleteItem', { item: item.text })}
               >
@@ -268,11 +257,11 @@ export const ListCard = memo(function ListCard({
               <TouchableOpacity
                 style={[styles.addBtn, { backgroundColor: theme.primary }]}
                 onPress={handleAddItem}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                hitSlop={{ top: 2, bottom: 2, left: 2, right: 2 }}
                 accessibilityRole="button"
                 accessibilityLabel={t('lists.a11yAddListItem')}
               >
-                <Ionicons name="arrow-up" size={16} color={theme.onPrimary} />
+                <Ionicons name="arrow-up" size={17} color={theme.onPrimary} />
               </TouchableOpacity>
             )}
           </View>
@@ -297,8 +286,15 @@ const styles = StyleSheet.create({
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 8,
     flexShrink: 0,
+  },
+  actionBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   titleRow: {
     flexDirection: 'row',
@@ -356,8 +352,16 @@ const styles = StyleSheet.create({
   itemRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 8,
+    minHeight: 40,
+    paddingVertical: 4,
     gap: 10,
+  },
+  itemDeleteBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   checkbox: {
     width: 20,
@@ -375,10 +379,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    marginTop: 8,
+    marginTop: 12,
   },
   addInput: {
     flex: 1,
+    minHeight: 40,
     fontSize: 13,
     paddingHorizontal: 12,
     paddingVertical: 8,
@@ -386,9 +391,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   addBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
   },

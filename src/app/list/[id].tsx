@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import {
-  Alert,
   View,
   Text,
   StyleSheet,
@@ -16,6 +15,8 @@ import { useApp } from '../../context/AppContext';
 import { Ionicons } from '@expo/vector-icons';
 import { hapticLight, hapticSuccess, hapticWarning } from '../../hooks/useHaptics';
 import { animateLayout } from '../../utils/animations';
+import { computeListBottomPadding } from '../../utils/bottomSheetLayout';
+import { ConfirmActionModal } from '../../components/common/ConfirmActionModal';
 import { useTranslation } from '../../i18n';
 
 export default function ListDetailRoute() {
@@ -33,6 +34,7 @@ export default function ListDetailRoute() {
   } = useApp();
 
   const [newItemText, setNewItemText] = useState('');
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
 
   const list = lists.find(l => l.id === id);
 
@@ -66,37 +68,26 @@ export default function ListDetailRoute() {
 
   const handleDeletePress = () => {
     hapticWarning();
-    if (totalCount === 0) {
-      handleDeleteList(list.id);
-      router.back();
-      return;
-    }
-    Alert.alert(
-      t('lists.deleteConfirmTitle'),
-      t(totalCount === 1 ? 'lists.deleteConfirmOne' : 'lists.deleteConfirmOther', {
-        title: list.title,
-        count: totalCount,
-      }),
-      [
-        { text: t('common.cancel'), style: 'cancel' },
-        {
-          text: t('common.delete'),
-          style: 'destructive',
-          onPress: () => {
-            handleDeleteList(list.id);
-            router.back();
-          },
-        },
-      ]
-    );
+    setIsDeleteModalOpen(true);
   };
 
-  const safeBottomPadding = Math.max(insets.bottom, 20) + 28;
+  const deleteConfirmMessage =
+    totalCount === 0
+      ? t('lists.deleteConfirmEmpty', { title: list.title })
+      : t(totalCount === 1 ? 'lists.deleteConfirmOne' : 'lists.deleteConfirmOther', {
+          title: list.title,
+          count: totalCount,
+        });
+
+  const safeBottomPadding = computeListBottomPadding({
+    bottomInset: insets.bottom,
+    hasFab: false,
+  });
 
   return (
     <KeyboardAvoidingView
       style={[styles.container, { backgroundColor: theme.background }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       {/* Header Bar */}
       <View style={[styles.header, { borderBottomColor: theme.border, paddingTop: safeTopPadding }]}>
@@ -144,6 +135,7 @@ export default function ListDetailRoute() {
       </View>
 
       <ScrollView
+        style={styles.scrollView}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
@@ -170,7 +162,7 @@ export default function ListDetailRoute() {
             ]}
             onPress={handleAddItem}
             disabled={!newItemText.trim()}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            hitSlop={{ top: 2, bottom: 2, left: 2, right: 2 }}
             accessibilityRole="button"
             accessibilityLabel={t('lists.a11yAddListItem')}
           >
@@ -225,12 +217,13 @@ export default function ListDetailRoute() {
             </Text>
 
             <TouchableOpacity
+              style={styles.itemDeleteBtn}
               onPress={() => {
                 hapticWarning();
                 animateLayout();
                 deleteListItem(list.id, item.id);
               }}
-              hitSlop={{ top: 16, bottom: 16, left: 16, right: 16 }}
+              hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
               accessibilityRole="button"
               accessibilityLabel={t('lists.a11yRemoveListItem', { item: item.text })}
             >
@@ -247,12 +240,33 @@ export default function ListDetailRoute() {
           </View>
         )}
       </ScrollView>
+
+      <ConfirmActionModal
+        visible={isDeleteModalOpen}
+        title={t('lists.deleteConfirmTitle')}
+        message={deleteConfirmMessage}
+        theme={theme}
+        onClose={() => setIsDeleteModalOpen(false)}
+        options={[
+          {
+            label: t('common.delete'),
+            variant: 'destructive',
+            onPress: () => {
+              handleDeleteList(list.id);
+              router.back();
+            },
+          },
+        ]}
+      />
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
+    flex: 1,
+  },
+  scrollView: {
     flex: 1,
   },
   header: {
@@ -310,20 +324,29 @@ const styles = StyleSheet.create({
     padding: 0,
   },
   addBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
   },
   itemRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 12,
+    minHeight: 52,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     borderRadius: 14,
     borderWidth: 1,
     marginBottom: 8,
     gap: 10,
+  },
+  itemDeleteBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   checkbox: {
     width: 22,

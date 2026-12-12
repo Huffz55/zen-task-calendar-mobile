@@ -8,7 +8,6 @@ export default function TodayRoute() {
   const { t } = useTranslation();
   const {
     theme,
-    currentStreak,
     currentDayTasks,
     customTags,
     selectedDate,
@@ -73,7 +72,6 @@ export default function TodayRoute() {
   return (
     <TodayScreen
       theme={theme}
-      currentStreak={currentStreak}
       tasks={currentDayTasks}
       customTags={customTags}
       selectedDate={selectedDate}

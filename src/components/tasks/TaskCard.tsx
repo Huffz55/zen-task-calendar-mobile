@@ -543,11 +543,11 @@ export const TaskCard = memo(function TaskCard({
                       hapticSuccess();
                       onStartFocus({ id: task.taskId, title: task.title });
                     }}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}
                     accessibilityRole="button"
                     accessibilityLabel={t('tasks.a11yFocusTask')}
                   >
-                    <Ionicons name="timer-outline" size={15} color={theme.primary} />
+                    <Ionicons name="timer-outline" size={16} color={theme.primary} />
                   </TouchableOpacity>
                 )}
 
@@ -558,7 +558,7 @@ export const TaskCard = memo(function TaskCard({
                     hapticLight();
                     setIsMenuOpen(true);
                   }}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  hitSlop={{ top: 4, bottom: 4, left: 2, right: 4 }}
                   accessibilityRole="button"
                   accessibilityLabel={t('tasks.a11yTaskOptions')}
                 >
@@ -573,11 +573,11 @@ export const TaskCard = memo(function TaskCard({
                   hapticWarning();
                   onDelete(task);
                 }}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
                 accessibilityRole="button"
                 accessibilityLabel={t('tasks.a11yDeleteCompleted')}
               >
-                <Ionicons name="trash-outline" size={16} color={theme.textDim} />
+                <Ionicons name="trash-outline" size={17} color={theme.textDim} />
               </TouchableOpacity>
             )}
           </View>
@@ -889,18 +889,19 @@ const styles = StyleSheet.create({
   actionsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 8,
   },
   focusActionBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
   },
   actionBtn: {
-    minWidth: 32,
-    minHeight: 32,
+    minWidth: 38,
+    minHeight: 38,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 6,

@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Dimensions,
   Keyboard,
@@ -34,6 +34,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ThemeColors } from '../../constants/colors';
 import { hapticSelection } from '../../hooks/useHaptics';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import {
+  computeAndroidKeyboardOffset,
+  computeSheetMaxHeight,
+  parseMaxHeightRatio,
+} from '../../utils/bottomSheetLayout';
 import { ModalPortal } from './ModalPortal';
 
 interface SwipeableBottomSheetProps {
@@ -55,8 +60,10 @@ interface BottomSheetContextValue {
 
 const BottomSheetContext = createContext<BottomSheetContextValue | null>(null);
 
-const DISMISS_DISTANCE = 80;
-const DISMISS_VELOCITY_PX_S = 500;
+const DISMISS_DISTANCE = 90;
+const DISMISS_VELOCITY_PX_S = 650;
+const BODY_MIN_VELOCITY_DRAG_DISTANCE = 40;
+const HANDLE_MIN_VELOCITY_DRAG_DISTANCE = 24;
 const OPEN_ANIM_DURATION_MS = 280;
 const CLOSE_ANIM_DURATION_MS = 260;
 const SNAP_BACK_DURATION_MS = 200;
@@ -83,6 +90,7 @@ export function BottomSheetScrollView({
   bounces = false,
   overScrollMode = 'never',
   scrollEventThrottle = 16,
+  style,
   children,
   ...rest
 }: ScrollViewProps) {
@@ -99,6 +107,7 @@ export function BottomSheetScrollView({
   const scrollNode = (
     <ScrollView
       {...rest}
+      style={[styles.scrollView, style]}
       bounces={bounces}
       overScrollMode={overScrollMode}
       scrollEventThrottle={scrollEventThrottle}
@@ -145,11 +154,38 @@ function SwipeableBottomSheetContent({
   const reducedMotion = useReducedMotion();
   const { height: windowHeight } = useWindowDimensions();
   const fallbackHiddenY = Math.max(600, windowHeight);
+  const safeBottomPadding = Math.max(insets.bottom, Platform.OS === 'ios' ? 24 : 16) + 8;
+
+  const initialKeyboardHeight =
+    Platform.OS === 'android' &&
+    useKeyboardAvoiding &&
+    typeof Keyboard.metrics === 'function'
+      ? Keyboard.metrics()?.height ?? 0
+      : 0;
+  const initialKeyboardVisible =
+    initialKeyboardHeight > 0 ||
+    (typeof Keyboard.isVisible === 'function' ? Keyboard.isVisible() : false);
+
+  // React state for layout-driving values (dynamic maxHeight & keyboard visibility)
+  const [containerHeight, setContainerHeight] = useState(windowHeight);
+  const [androidKeyboardOffset, setAndroidKeyboardOffset] = useState(() =>
+    initialKeyboardHeight > 0
+      ? computeAndroidKeyboardOffset({
+          rawKeyboardHeight: initialKeyboardHeight,
+          currentContainerHeight: windowHeight,
+          unshrunkContainerHeight: 0,
+          screenHeight: Dimensions.get('screen').height,
+        })
+      : 0
+  );
+  const [isKeyboardVisible, setIsKeyboardVisible] = useState(initialKeyboardVisible);
 
   // UI-thread shared values (mutated via .set()/.get() for React Compiler compatibility)
   const sheetHeightSV = useSharedValue(0);
   const overlayHeightSV = useSharedValue(0);
-  const androidKeyboardPaddingSV = useSharedValue(0);
+  const androidKeyboardPaddingSV = useSharedValue(androidKeyboardOffset);
+  const isKeyboardVisibleSV = useSharedValue(initialKeyboardVisible);
+  const safeBottomPaddingSV = useSharedValue(safeBottomPadding);
   const fallbackHiddenYSV = useSharedValue(fallbackHiddenY);
   const hasMeasuredSV = useSharedValue(false);
   const translateY = useSharedValue(reducedMotion ? 0 : fallbackHiddenY);
@@ -169,16 +205,21 @@ function SwipeableBottomSheetContent({
   const isClosingJSRef = useRef(false);
   const hasCompletedCloseRef = useRef(false);
   const hasDismissedKeyboardRef = useRef(false);
+  const isKeyboardVisibleRef = useRef(initialKeyboardVisible);
   const closeDisabledRef = useRef(closeDisabled);
   const reducedMotionRef = useRef(reducedMotion);
   const onCloseRef = useRef(onClose);
-  const rawKeyboardHeightRef = useRef(0);
+  const rawKeyboardHeightRef = useRef(initialKeyboardHeight);
   const unshrunkContainerHeightRef = useRef(0);
   const currentContainerHeightRef = useRef(0);
 
   useEffect(() => {
     onCloseRef.current = onClose;
   }, [onClose]);
+
+  useEffect(() => {
+    safeBottomPaddingSV.set(safeBottomPadding);
+  }, [safeBottomPadding, safeBottomPaddingSV]);
 
   useEffect(() => {
     fallbackHiddenYSV.set(fallbackHiddenY);
@@ -202,7 +243,7 @@ function SwipeableBottomSheetContent({
     }
   }, [androidKeyboardPaddingSV, useKeyboardAvoiding, useKeyboardAvoidingSV]);
 
-  const updateAndroidKeyboardPadding = useCallback(() => {
+  const applyAndroidKeyboardPadding = useCallback(() => {
     if (
       Platform.OS !== 'android' ||
       !useKeyboardAvoiding ||
@@ -219,68 +260,84 @@ function SwipeableBottomSheetContent({
         unshrunkContainerHeightRef.current = currentH;
       }
       androidKeyboardPaddingSV.set(0);
+      setAndroidKeyboardOffset(prev => (prev === 0 ? prev : 0));
       return;
     }
 
-    const unshrunkH = unshrunkContainerHeightRef.current;
+    const nextOffset = computeAndroidKeyboardOffset({
+      rawKeyboardHeight: kbHeight,
+      currentContainerHeight: currentH,
+      unshrunkContainerHeight: unshrunkContainerHeightRef.current,
+      screenHeight: Dimensions.get('screen').height,
+    });
 
-    let shrinkAmount = 0;
-    if (unshrunkH > 0 && currentH > 0) {
-      shrinkAmount = Math.max(0, unshrunkH - currentH);
-    } else if (currentH > 0) {
-      // Fallback if mounted while keyboard was already open: check if adjustResize shrank the window.
-      const screenH = Dimensions.get('screen').height;
-      if (screenH - currentH >= kbHeight * 0.85) {
-        shrinkAmount = kbHeight;
-      }
-    }
-
-    androidKeyboardPaddingSV.set(Math.max(0, kbHeight - shrinkAmount));
+    androidKeyboardPaddingSV.set(nextOffset);
+    setAndroidKeyboardOffset(prev => (prev === nextOffset ? prev : nextOffset));
   }, [androidKeyboardPaddingSV, isClosingSV, useKeyboardAvoiding]);
 
   useEffect(() => {
-    if (Platform.OS !== 'android' || !useKeyboardAvoiding) return;
-
-    const initialMetrics = Keyboard.metrics?.();
-    if (initialMetrics && initialMetrics.height > 0) {
-      rawKeyboardHeightRef.current = initialMetrics.height;
-      updateAndroidKeyboardPadding();
-    }
-
-    let hideTimer: ReturnType<typeof setTimeout> | null = null;
-
-    const showSub = Keyboard.addListener('keyboardDidShow', event => {
-      if (hideTimer) {
-        clearTimeout(hideTimer);
-        hideTimer = null;
-      }
+    const handleShow = (kbHeight: number) => {
       if (isClosingJSRef.current || isClosingSV.get()) return;
+      isKeyboardVisibleRef.current = true;
+      isKeyboardVisibleSV.set(true);
+      setIsKeyboardVisible(true);
+      if (Platform.OS === 'android' && useKeyboardAvoiding && kbHeight > 0) {
+        rawKeyboardHeightRef.current = kbHeight;
+        applyAndroidKeyboardPadding();
+      }
+    };
+
+    const handleHide = () => {
+      isKeyboardVisibleRef.current = false;
+      isKeyboardVisibleSV.set(false);
+      setIsKeyboardVisible(false);
+      rawKeyboardHeightRef.current = 0;
+      if (isClosingJSRef.current || isClosingSV.get()) return;
+      if (Platform.OS === 'android' && useKeyboardAvoiding) {
+        androidKeyboardPaddingSV.set(0);
+        setAndroidKeyboardOffset(0);
+      }
+    };
+
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+
+    const showSub = Keyboard.addListener(showEvent, event => {
       const kbHeight = event.endCoordinates?.height ?? 0;
       if (kbHeight > 0) {
-        rawKeyboardHeightRef.current = kbHeight;
-        updateAndroidKeyboardPadding();
+        handleShow(kbHeight);
       }
     });
 
-    const hideSub = Keyboard.addListener('keyboardDidHide', () => {
-      if (isClosingJSRef.current || isClosingSV.get()) return;
-      // Defer slightly so modal-level keyboardDidHide handlers (e.g. empty-sheet back dismiss)
-      // can initiate closing before keyboard padding resets to 0.
-      if (hideTimer) clearTimeout(hideTimer);
-      hideTimer = setTimeout(() => {
-        hideTimer = null;
-        if (isClosingJSRef.current || isClosingSV.get()) return;
-        rawKeyboardHeightRef.current = 0;
-        updateAndroidKeyboardPadding();
-      }, 32);
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      handleHide();
     });
 
+    const frameSub =
+      Platform.OS === 'android'
+        ? Keyboard.addListener('keyboardDidChangeFrame', event => {
+            if (isClosingJSRef.current || isClosingSV.get()) return;
+            const kbHeight = event.endCoordinates?.height ?? 0;
+            if (kbHeight <= 0) {
+              handleHide();
+            } else if (isKeyboardVisibleRef.current) {
+              handleShow(kbHeight);
+            }
+          })
+        : null;
+
     return () => {
-      if (hideTimer) clearTimeout(hideTimer);
       showSub.remove();
       hideSub.remove();
+      frameSub?.remove();
     };
-  }, [isClosingSV, updateAndroidKeyboardPadding, useKeyboardAvoiding]);
+  }, [
+    androidKeyboardPaddingSV,
+    applyAndroidKeyboardPadding,
+    isClosingSV,
+    isKeyboardVisibleSV,
+    useKeyboardAvoiding,
+  ]);
 
   useEffect(() => {
     return () => {
@@ -382,6 +439,17 @@ function SwipeableBottomSheetContent({
     useKeyboardAvoidingSV,
   ]);
 
+  const handleBackPress = useCallback(() => {
+    const kbVisible =
+      isKeyboardVisibleRef.current ||
+      (typeof Keyboard.isVisible === 'function' && Keyboard.isVisible());
+    if (kbVisible) {
+      Keyboard.dismiss();
+      return;
+    }
+    dismissWithAnimation();
+  }, [dismissWithAnimation]);
+
   const handleContainerLayout = useCallback(
     (event: LayoutChangeEvent) => {
       if (isClosingJSRef.current || isClosingSV.get()) return;
@@ -389,13 +457,27 @@ function SwipeableBottomSheetContent({
       if (nextHeight > 0) {
         overlayHeightSV.set(nextHeight);
         currentContainerHeightRef.current = nextHeight;
+        setContainerHeight(prev => (Math.abs(prev - nextHeight) < 1 ? prev : nextHeight));
+
+        const kbIsActuallyVisible =
+          typeof Keyboard.isVisible === 'function'
+            ? Keyboard.isVisible()
+            : isKeyboardVisibleRef.current;
+
+        if (!kbIsActuallyVisible && rawKeyboardHeightRef.current > 0) {
+          rawKeyboardHeightRef.current = 0;
+          isKeyboardVisibleRef.current = false;
+          isKeyboardVisibleSV.set(false);
+          setIsKeyboardVisible(false);
+        }
+
         if (rawKeyboardHeightRef.current <= 0 && nextHeight > unshrunkContainerHeightRef.current) {
           unshrunkContainerHeightRef.current = nextHeight;
         }
-        updateAndroidKeyboardPadding();
+        applyAndroidKeyboardPadding();
       }
     },
-    [isClosingSV, overlayHeightSV, updateAndroidKeyboardPadding]
+    [applyAndroidKeyboardPadding, isClosingSV, isKeyboardVisibleSV, overlayHeightSV]
   );
 
   const handleSheetLayout = useCallback(
@@ -450,7 +532,7 @@ function SwipeableBottomSheetContent({
     () =>
       Gesture.Pan()
         .enabled(!closeDisabled)
-        .activeOffsetY(10)
+        .activeOffsetY(20)
         .failOffsetY(-5)
         .failOffsetX([-16, 16])
         .simultaneousWithExternalGesture(nativeScrollGesture)
@@ -516,7 +598,9 @@ function SwipeableBottomSheetContent({
           }
           const dragDistance = Math.max(0, event.translationY - sheetDragOriginYSV.get());
           const shouldDismiss =
-            dragDistance > DISMISS_DISTANCE || event.velocityY > DISMISS_VELOCITY_PX_S;
+            dragDistance > DISMISS_DISTANCE ||
+            (dragDistance > BODY_MIN_VELOCITY_DRAG_DISTANCE &&
+              event.velocityY > DISMISS_VELOCITY_PX_S);
 
           if (shouldDismiss) {
             isClosingSV.set(true);
@@ -627,7 +711,7 @@ function SwipeableBottomSheetContent({
     () =>
       Gesture.Pan()
         .enabled(!closeDisabled)
-        .activeOffsetY(4)
+        .activeOffsetY(6)
         .failOffsetX([-24, 24])
         .blocksExternalGesture(sheetPanGesture)
         .onBegin(() => {
@@ -669,7 +753,9 @@ function SwipeableBottomSheetContent({
           if (isClosingSV.get() || closeDisabledSV.get()) return;
           const dragDistance = Math.max(0, event.translationY);
           const shouldDismiss =
-            dragDistance > DISMISS_DISTANCE || event.velocityY > DISMISS_VELOCITY_PX_S;
+            dragDistance > DISMISS_DISTANCE ||
+            (dragDistance > HANDLE_MIN_VELOCITY_DRAG_DISTANCE &&
+              event.velocityY > DISMISS_VELOCITY_PX_S);
 
           if (shouldDismiss) {
             isClosingSV.set(true);
@@ -777,9 +863,9 @@ function SwipeableBottomSheetContent({
     opacity: backdropOpacity.get(),
   }));
 
-  // On Android, apply explicit non-doubled keyboard padding (handling both edge-to-edge
-  // and legacy adjustResize) and freeze the sheet container height/offset during close
-  // so simultaneous Keyboard.dismiss() never causes a mid-animation relayout jump.
+  // On Android, apply explicit non-doubled keyboard margin (handling both edge-to-edge
+  // and legacy adjustResize) and ALWAYS return an explicit numeric marginBottom (0 when
+  // keyboard hides) so Android Fabric/Reanimated never retains a stale phantom gap.
   const sheetContainerAnimatedStyle = useAnimatedStyle(() => {
     if (Platform.OS === 'android' && useKeyboardAvoidingSV.get()) {
       const kbPadding = androidKeyboardPaddingSV.get();
@@ -790,16 +876,17 @@ function SwipeableBottomSheetContent({
           left: 0,
           right: 0,
           height: Math.max(0, overlayHeightSV.get() - kbPadding),
+          marginBottom: 0,
           overflow: 'visible',
         };
       }
-      if (kbPadding > 0) {
-        return {
-          marginBottom: kbPadding,
-        };
-      }
+      return {
+        marginBottom: kbPadding,
+      };
     }
-    return {};
+    return {
+      marginBottom: 0,
+    };
   });
 
   const sheetAnimatedStyle = useAnimatedStyle(() => {
@@ -814,18 +901,15 @@ function SwipeableBottomSheetContent({
             transform: [{ translateY: translateY.get() }],
           };
 
-    if (
-      Platform.OS === 'android' &&
-      useKeyboardAvoidingSV.get() &&
-      androidKeyboardPaddingSV.get() > 0
-    ) {
-      return {
-        ...baseStyle,
-        paddingBottom: 26,
-      };
-    }
+    // Always explicitly emit paddingBottom so Android Fabric never retains a stale
+    // keyboard-open padding after the keyboard hides.
+    const compactKeyboardBottom =
+      useKeyboardAvoidingSV.get() && isKeyboardVisibleSV.get();
 
-    return baseStyle;
+    return {
+      ...baseStyle,
+      paddingBottom: compactKeyboardBottom ? 10 : safeBottomPaddingSV.get(),
+    };
   });
 
   const contextValue = useMemo<BottomSheetContextValue>(
@@ -837,7 +921,32 @@ function SwipeableBottomSheetContent({
     [dismissWithAnimation, nativeScrollGesture, reportScrollOffset]
   );
 
-  const safeBottomPadding = Math.max(insets.bottom, Platform.OS === 'ios' ? 24 : 18) + 8;
+  const resolvedMaxHeight = useMemo<ViewStyle['maxHeight']>(() => {
+    const effectiveContainer = containerHeight > 0 ? containerHeight : windowHeight;
+    if (effectiveContainer <= 0) {
+      return maxHeight;
+    }
+    const maxRatio = parseMaxHeightRatio(maxHeight, 0.88);
+    const dynamicPixelCap = computeSheetMaxHeight({
+      containerHeight: effectiveContainer,
+      keyboardOffset: Platform.OS === 'android' && useKeyboardAvoiding ? androidKeyboardOffset : 0,
+      topInset: insets.top,
+      maxHeightRatio: maxRatio,
+      isKeyboardVisible: useKeyboardAvoiding && isKeyboardVisible,
+    });
+    if (typeof maxHeight === 'number') {
+      return Math.min(maxHeight, dynamicPixelCap);
+    }
+    return dynamicPixelCap;
+  }, [
+    androidKeyboardOffset,
+    containerHeight,
+    insets.top,
+    isKeyboardVisible,
+    maxHeight,
+    useKeyboardAvoiding,
+    windowHeight,
+  ]);
 
   const content = (
     <View style={styles.flex} onLayout={handleContainerLayout}>
@@ -860,13 +969,13 @@ function SwipeableBottomSheetContent({
           <Animated.View
             collapsable={false}
             onLayout={handleSheetLayout}
+            onStartShouldSetResponder={() => true}
             style={[
               styles.sheet,
               {
                 backgroundColor: theme.surface,
                 borderColor: theme.border,
-                maxHeight,
-                paddingBottom: safeBottomPadding,
+                maxHeight: resolvedMaxHeight,
               },
               sheetStyle,
               sheetAnimatedStyle,
@@ -899,7 +1008,7 @@ function SwipeableBottomSheetContent({
   return (
     <ModalPortal
       visible
-      onRequestClose={dismissWithAnimation}
+      onRequestClose={handleBackPress}
       isClosingRef={isClosingJSRef}
     >
       {useKeyboardAvoiding ? (
@@ -940,6 +1049,10 @@ export function SwipeableBottomSheet(props: SwipeableBottomSheetProps) {
 const styles = StyleSheet.create({
   flex: {
     flex: 1,
+  },
+  scrollView: {
+    flexShrink: 1,
+    flexGrow: 0,
   },
   overlay: {
     flex: 1,
