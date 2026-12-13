@@ -4,6 +4,7 @@ import { ThemeColors, withAlpha } from '../../constants/colors';
 import { Ionicons } from '@expo/vector-icons';
 import { hapticMedium, hapticLight, hapticSelection } from '../../hooks/useHaptics';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 import { useTranslation } from '../../i18n';
 
 interface ZenTimerViewProps {
@@ -29,6 +30,7 @@ export function ZenTimerView({
 }: ZenTimerViewProps) {
   const { t } = useTranslation();
   const reducedMotion = useReducedMotion();
+  const { timerDialSize } = useResponsiveLayout();
   const minutes = Math.floor(timeLeft / 60);
   const seconds = timeLeft % 60;
   const timeFormatted = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
@@ -73,12 +75,14 @@ export function ZenTimerView({
   return (
     <View style={styles.container}>
       {/* Compact Circular Clock Dial with Breathing Glow Aura */}
-      <View style={styles.clockCardWrapper}>
+      <View style={[styles.clockCardWrapper, { width: timerDialSize, height: timerDialSize }]}>
         {isTimerRunning && (
           <Animated.View
             style={[
               styles.glowAura,
               {
+                width: timerDialSize + 4,
+                height: timerDialSize + 4,
                 backgroundColor: withAlpha(theme.primary, theme.isDark ? 0.12 : 0.09),
                 borderColor: withAlpha(theme.primary, theme.isDark ? 0.2 : 0.14),
                 transform: [{ scale: pulseAnim }],

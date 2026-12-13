@@ -27,6 +27,7 @@ import { animateLayout } from '../utils/animations';
 import { computeListBottomPadding } from '../utils/bottomSheetLayout';
 import { normalizeSearchText } from '../utils/localeText';
 import { useSwipeTabNavigation } from '../hooks/useSwipeTabNavigation';
+import { useResponsiveLayout } from '../hooks/useResponsiveLayout';
 import { useTranslation } from '../i18n';
 
 interface CalendarScreenProps {
@@ -98,6 +99,7 @@ export function CalendarScreen({
 }: CalendarScreenProps) {
   const { t, language, dateLocale } = useTranslation();
   const insets = useSafeAreaInsets();
+  const { contentMaxWidth } = useResponsiveLayout();
   const listBottomPadding = computeListBottomPadding({
     bottomInset: insets.bottom,
     hasFab: false,
@@ -344,10 +346,12 @@ export function CalendarScreen({
         contentContainerStyle={[
           styles.scrollContent,
           { paddingBottom: listBottomPadding },
+          contentMaxWidth ? { maxWidth: contentMaxWidth, width: '100%', alignSelf: 'center' } : null,
         ]}
-        initialNumToRender={15}
-        maxToRenderPerBatch={12}
-        windowSize={11}
+        initialNumToRender={8}
+        maxToRenderPerBatch={6}
+        windowSize={5}
+        updateCellsBatchingPeriod={50}
       />
 
       {/* Add Task Modal */}

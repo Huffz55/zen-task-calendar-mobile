@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemeColors, withAlpha } from '../../constants/colors';
 import { Ionicons } from '@expo/vector-icons';
 import { hapticLight } from '../../hooks/useHaptics';
+import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 import { useTranslation } from '../../i18n';
 
 interface HeaderProps {
@@ -27,12 +28,20 @@ export const Header = memo(function Header({
 }: HeaderProps) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  const { contentMaxWidth, horizontalPadding } = useResponsiveLayout();
   const safeTopPadding = Math.max(insets.top, Platform.OS === 'android' ? 28 : 20) + 6;
   const resolvedTitle = title ?? t('header.defaultTitle');
 
   return (
-    <View style={[styles.container, { borderBottomColor: theme.border, paddingTop: safeTopPadding }]}>
-      <View style={styles.left}>
+    <View style={[styles.outerContainer, { borderBottomColor: theme.border, paddingTop: safeTopPadding }]}>
+      <View
+        style={[
+          styles.container,
+          { paddingHorizontal: horizontalPadding },
+          contentMaxWidth ? { maxWidth: contentMaxWidth } : null,
+        ]}
+      >
+        <View style={styles.left}>
         {subtitle ? (
           <View style={styles.greetingRow}>
             <Text
@@ -129,18 +138,24 @@ export const Header = memo(function Header({
           <Ionicons name="color-palette-outline" size={16} color={theme.primary} />
         </TouchableOpacity>
       </View>
+      </View>
     </View>
   );
 });
 
 const styles = StyleSheet.create({
+  outerContainer: {
+    width: '100%',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
   container: {
+    width: '100%',
+    alignSelf: 'center',
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 20,
     paddingBottom: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   left: {
     flex: 1,

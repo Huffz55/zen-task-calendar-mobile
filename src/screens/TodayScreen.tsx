@@ -29,6 +29,7 @@ import { animateLayout } from '../utils/animations';
 import { computeListBottomPadding } from '../utils/bottomSheetLayout';
 import { normalizeSearchText } from '../utils/localeText';
 import { useSwipeTabNavigation } from '../hooks/useSwipeTabNavigation';
+import { useResponsiveLayout } from '../hooks/useResponsiveLayout';
 import { useTranslation } from '../i18n';
 
 interface TodayScreenProps {
@@ -112,6 +113,7 @@ export function TodayScreen({
 }: TodayScreenProps) {
   const { t, language, dateLocale } = useTranslation();
   const insets = useSafeAreaInsets();
+  const { width: viewportWidth, isTablet, contentMaxWidth, horizontalPadding } = useResponsiveLayout();
   const listBottomPadding = computeListBottomPadding({
     bottomInset: insets.bottom,
     hasFab: true,
@@ -128,7 +130,10 @@ export function TodayScreen({
   const isToday = selectedDateStr === resolvedTodayStr;
 
   const totalTasks = tasks.length;
-  const completedTasks = tasks.filter(t => t.isCompleted).length;
+  const completedTasks = useMemo(
+    () => tasks.filter(t => t.isCompleted).length,
+    [tasks]
+  );
   const swipeHandlers = useSwipeTabNavigation('today');
 
   const totalEstimatedMinutes = useMemo(
@@ -405,11 +410,13 @@ export function TodayScreen({
         keyboardDismissMode="on-drag"
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingBottom: listBottomPadding },
+          { paddingHorizontal: horizontalPadding, paddingBottom: listBottomPadding },
+          contentMaxWidth ? { maxWidth: contentMaxWidth, width: '100%', alignSelf: 'center' } : null,
         ]}
-        initialNumToRender={15}
-        maxToRenderPerBatch={12}
-        windowSize={11}
+        initialNumToRender={8}
+        maxToRenderPerBatch={6}
+        windowSize={5}
+        updateCellsBatchingPeriod={50}
       />
 
       {/* Floating Action Button (+) */}
@@ -419,6 +426,10 @@ export function TodayScreen({
           {
             backgroundColor: theme.primary,
             borderColor: withAlpha('#ffffff', theme.isDark ? 0.22 : 0.28),
+            right:
+              isTablet && contentMaxWidth
+                ? Math.max(24, Math.round((viewportWidth - contentMaxWidth) / 2) + horizontalPadding)
+                : 20,
           },
         ]}
         onPress={() => {

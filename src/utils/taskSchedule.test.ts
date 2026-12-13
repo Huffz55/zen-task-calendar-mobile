@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { Task } from '../types';
-import { computeCurrentStreak, getDailyTasksForDate } from './taskSchedule';
+import { computeCurrentStreak, createTaskCountLookup, getDailyTasksForDate } from './taskSchedule';
 
 describe('mobile getDailyTasksForDate', () => {
   const sampleTasks: Task[] = [
@@ -155,6 +155,13 @@ describe('mobile getDailyTasksForDate', () => {
     const result = getDailyTasksForDate([detailedTask], '2026-11-20');
     expect(result[0]?.notes).toBe('Include Q4 metrics\nReview slides');
     expect(result[0]?.reminderTime).toBe('14:30');
+  });
+
+  it('createTaskCountLookup matches getDailyTasksForDate lengths across single and recurring dates', () => {
+    const countForDate = createTaskCountLookup(sampleTasks);
+    for (const dateStr of ['2026-11-08', '2026-11-15', '2026-11-16', '2026-11-18', '2026-11-22']) {
+      expect(countForDate(dateStr)).toBe(getDailyTasksForDate(sampleTasks, dateStr).length);
+    }
   });
 });
 

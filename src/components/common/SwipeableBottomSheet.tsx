@@ -34,6 +34,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ThemeColors } from '../../constants/colors';
 import { hapticSelection } from '../../hooks/useHaptics';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 import {
   computeAndroidKeyboardOffset,
   computeSheetMaxHeight,
@@ -154,6 +155,7 @@ function SwipeableBottomSheetContent({
 }: Omit<SwipeableBottomSheetProps, 'visible'>) {
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
+  const { sheetMaxWidth } = useResponsiveLayout();
   const { height: windowHeight } = useWindowDimensions();
   const fallbackHiddenY = Math.max(600, windowHeight);
   const safeBottomPadding = Math.max(insets.bottom + 14, Platform.OS === 'ios' ? 28 : 22);
@@ -979,6 +981,7 @@ function SwipeableBottomSheetContent({
                 borderColor: theme.border,
                 maxHeight: resolvedMaxHeight,
               },
+              sheetMaxWidth ? { maxWidth: sheetMaxWidth, alignSelf: 'center' } : null,
               sheetStyle,
               sheetAnimatedStyle,
             ]}

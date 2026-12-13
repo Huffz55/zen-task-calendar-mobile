@@ -6,6 +6,7 @@ import { ThemeColors } from '../../constants/colors';
 import { Ionicons } from '@expo/vector-icons';
 import { hapticSelection } from '../../hooks/useHaptics';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 import { PRESS_SPRING_CONFIG } from '../../utils/animations';
 import { useTranslation } from '../../i18n';
 
@@ -111,12 +112,13 @@ export const BottomNav = memo(function BottomNav({ activeTab, onSelectTab, theme
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
+  const { contentMaxWidth } = useResponsiveLayout();
   const safeBottomPadding = Math.max(insets.bottom, 10);
 
   return (
     <View
       style={[
-        styles.container,
+        styles.outerContainer,
         {
           backgroundColor: theme.tabBar,
           borderTopColor: theme.tabBarBorder,
@@ -124,7 +126,8 @@ export const BottomNav = memo(function BottomNav({ activeTab, onSelectTab, theme
         },
       ]}
     >
-      {NAV_ITEMS.map(item => {
+      <View style={[styles.container, contentMaxWidth ? { maxWidth: contentMaxWidth } : null]}>
+        {NAV_ITEMS.map(item => {
         const isActive = activeTab === item.id;
         return (
           <NavTabButton
@@ -143,17 +146,23 @@ export const BottomNav = memo(function BottomNav({ activeTab, onSelectTab, theme
           />
         );
       })}
+      </View>
     </View>
   );
 });
 
 const styles = StyleSheet.create({
+  outerContainer: {
+    width: '100%',
+    paddingTop: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
   container: {
+    width: '100%',
+    alignSelf: 'center',
     flexDirection: 'row',
     justifyContent: 'space-around',
     alignItems: 'center',
-    paddingTop: 8,
-    borderTopWidth: StyleSheet.hairlineWidth,
   },
   tabItem: {
     alignItems: 'center',

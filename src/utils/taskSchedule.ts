@@ -93,6 +93,71 @@ export function getDailyTasksForDate(tasks: Task[], dateStr: string): DailyTask[
   });
 }
 
+/**
+ * Fast, allocation-free task counter for calendar grid dots and day strips.
+ * Pre-indexes non-recurring tasks by date string (O(1) lookup) and parses
+ * recurring tasks once so 35-42 calendar cells never re-parse or sort tasks.
+ */
+export function createTaskCountLookup(tasks: Task[]): (dateStr: string) => number {
+  const nonRecurringCounts = new Map<string, number>();
+  const recurringEntries: {
+    date: string;
+    startDate: Date;
+    endDate?: string;
+    recurrence: RecurrenceType;
+    excludedSet: Set<string> | null;
+  }[] = [];
+
+  for (const task of tasks) {
+    if (!task || task.isArchived || task.isInbox || !task.date || typeof task.date !== 'string') {
+      continue;
+    }
+    if (task.recurrence === 'none') {
+      if (task.excludedDates && task.excludedDates.includes(task.date)) continue;
+      if (task.endDate && task.date > task.endDate) continue;
+      nonRecurringCounts.set(task.date, (nonRecurringCounts.get(task.date) ?? 0) + 1);
+    } else if (RECURRING_TYPES.has(task.recurrence)) {
+      const startDate = parseISO(task.date);
+      if (!isValid(startDate)) continue;
+      recurringEntries.push({
+        date: task.date,
+        startDate,
+        endDate: task.endDate,
+        recurrence: task.recurrence,
+        excludedSet:
+          task.excludedDates && task.excludedDates.length > 0
+            ? new Set(task.excludedDates)
+            : null,
+      });
+    }
+  }
+
+  const cache = new Map<string, number>();
+
+  return (dateStr: string): number => {
+    const cached = cache.get(dateStr);
+    if (cached !== undefined) return cached;
+
+    let count = nonRecurringCounts.get(dateStr) ?? 0;
+    if (recurringEntries.length > 0) {
+      const targetDate = parseISO(dateStr);
+      if (isValid(targetDate)) {
+        for (const entry of recurringEntries) {
+          if (dateStr < entry.date) continue;
+          if (entry.endDate && dateStr > entry.endDate) continue;
+          if (entry.excludedSet?.has(dateStr)) continue;
+          if (matchesRecurrenceOnDate(entry.recurrence, entry.startDate, targetDate)) {
+            count++;
+          }
+        }
+      }
+    }
+
+    cache.set(dateStr, count);
+    return count;
+  };
+}
+
 interface ParsedStreakTask {
   date: string;
   startDate: Date;

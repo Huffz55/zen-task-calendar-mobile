@@ -61,7 +61,12 @@ interface SettingsModalProps {
 const SETTINGS_HAPTIC_KEY = '@noteapp_setting_haptic';
 const SETTINGS_CHIME_KEY = '@noteapp_setting_chime';
 
-export function SettingsModal({
+export function SettingsModal(props: SettingsModalProps) {
+  if (!props.visible) return null;
+  return <SettingsModalContent {...props} />;
+}
+
+function SettingsModalContent({
   visible,
   theme,
   totalTasks,

@@ -1,23 +1,32 @@
 import { useCallback } from 'react';
-import { useApp, useTimer } from '../../context/AppContext';
+import {
+  useFocusContext,
+  useModalOverlayActions,
+  useModalOverlayState,
+  useTasksContext,
+  useTheme,
+  useTimer,
+} from '../../context/AppContext';
 import { FocusScreen } from '../../screens/FocusScreen';
 
 export default function FocusRoute() {
+  const { theme } = useTheme();
+  const { currentStreak } = useTasksContext();
+  const { isZenBreathingOpen } = useModalOverlayState();
   const {
-    theme,
-    currentStreak,
     setIsThemeModalOpen,
-    focusStats,
     setIsSettingsModalOpen,
     setIsSyncModalOpen,
+    setIsZenBreathingOpen,
+  } = useModalOverlayActions();
+  const {
+    focusStats,
     activeFocusTask,
     setActiveFocusTask,
     canCompleteFocusTask,
     completeActiveFocusTask,
     dismissFocusTaskCompletion,
-    isZenBreathingOpen,
-    setIsZenBreathingOpen,
-  } = useApp();
+  } = useFocusContext();
   const {
     timeLeft,
     initialTime,

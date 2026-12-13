@@ -74,37 +74,58 @@ class MobileTaskStorage implements ITaskStorage {
   private currentUnsubscribe: (() => void) | null = null;
   private activeSubscriber: ((tasks: Task[]) => void) | null = null;
   private subscriptionGeneration = 0;
+  private cachedTasks: Task[] | null = null;
+  private cachedDeletedIds: string[] | null = null;
+
+  resetMemoryCache(): void {
+    this.cachedTasks = null;
+    this.cachedDeletedIds = null;
+  }
 
   async loadTasks(): Promise<Task[]> {
-    return safeReadJsonArray(AsyncStorage, TASKS_STORAGE_KEY, validateTask, MAX_TASKS_LIMIT);
+    const loaded = await safeReadJsonArray(AsyncStorage, TASKS_STORAGE_KEY, validateTask, MAX_TASKS_LIMIT);
+    this.cachedTasks = loaded;
+    return loaded;
   }
 
   async saveTasks(tasks: Task[]): Promise<void> {
     try {
-      const prevStored = await AsyncStorage.getItem(TASKS_STORAGE_KEY).catch(() => null);
-      const prevTasks = await this.loadTasks();
+      const prevTasks = this.cachedTasks ?? (await this.loadTasks());
       const prevMap = new Map(prevTasks.map(t => [t.id, t]));
 
       const currentIds = new Set(tasks.map(t => t.id));
       const newlyDeletedIds = prevTasks.filter(t => !currentIds.has(t.id)).map(t => t.id);
-      const existingDeletedIds = await loadDeletedIds(TASKS_DELETED_KEY);
-      if (!prevStored && prevTasks.length === 0 && tasks.length === 0 && existingDeletedIds.length === 0) {
-        return;
+      const existingDeletedIds =
+        this.cachedDeletedIds ?? (await loadDeletedIds(TASKS_DELETED_KEY));
+      this.cachedDeletedIds = existingDeletedIds;
+      if (prevTasks.length === 0 && tasks.length === 0 && existingDeletedIds.length === 0) {
+        const prevStored = await AsyncStorage.getItem(TASKS_STORAGE_KEY).catch(() => null);
+        if (!prevStored) {
+          return;
+        }
       }
-      const updatedDeletedIds = sanitizeDeletedIds([...existingDeletedIds, ...newlyDeletedIds], 1000);
+      const updatedDeletedIds =
+        newlyDeletedIds.length > 0
+          ? sanitizeDeletedIds([...existingDeletedIds, ...newlyDeletedIds], 1000)
+          : existingDeletedIds;
       if (newlyDeletedIds.length > 0) {
+        this.cachedDeletedIds = updatedDeletedIds;
         await saveDeletedIds(TASKS_DELETED_KEY, updatedDeletedIds);
       }
 
       const now = Date.now();
       const tasksWithTimestamps: Task[] = tasks.slice(0, MAX_TASKS_LIMIT).map(t => {
         const prev = prevMap.get(t.id);
+        if (prev === t) {
+          return t.updatedAt ? t : { ...t, updatedAt: now };
+        }
         if (!prev || JSON.stringify(prev) !== JSON.stringify(t)) {
           return { ...t, updatedAt: now };
         }
         return { ...t, updatedAt: t.updatedAt || now };
       });
 
+      this.cachedTasks = tasksWithTimestamps;
       const newSerialized = await atomicWriteJson(AsyncStorage, TASKS_STORAGE_KEY, tasksWithTimestamps);
 
       const pushGen = this.subscriptionGeneration;
@@ -220,6 +241,7 @@ class MobileTaskStorage implements ITaskStorage {
             const combinedDeletedArray = Array.from(combinedDeletedIds);
 
             await saveDeletedIds(TASKS_DELETED_KEY, combinedDeletedArray);
+            this.cachedDeletedIds = combinedDeletedArray;
             if (gen !== this.subscriptionGeneration) return;
 
             const merged = mergeItemsWithTombstones(localTasks, validatedRemoteTasks, combinedDeletedIds);
@@ -235,6 +257,7 @@ class MobileTaskStorage implements ITaskStorage {
               this.isApplyingRemoteUpdate = true;
               try {
                 this.lastPushedHash = mergedSerialized;
+                this.cachedTasks = merged;
                 await atomicWriteJson(AsyncStorage, TASKS_STORAGE_KEY, merged);
                 if (gen !== this.subscriptionGeneration) {
                   this.isApplyingRemoteUpdate = false;
@@ -323,37 +346,58 @@ class MobileListStorage implements IListStorage {
   private currentUnsubscribe: (() => void) | null = null;
   private activeSubscriber: ((lists: CustomList[]) => void) | null = null;
   private subscriptionGeneration = 0;
+  private cachedLists: CustomList[] | null = null;
+  private cachedDeletedIds: string[] | null = null;
+
+  resetMemoryCache(): void {
+    this.cachedLists = null;
+    this.cachedDeletedIds = null;
+  }
 
   async loadLists(): Promise<CustomList[]> {
-    return safeReadJsonArray(AsyncStorage, LISTS_STORAGE_KEY, validateCustomList, MAX_LISTS_LIMIT);
+    const loaded = await safeReadJsonArray(AsyncStorage, LISTS_STORAGE_KEY, validateCustomList, MAX_LISTS_LIMIT);
+    this.cachedLists = loaded;
+    return loaded;
   }
 
   async saveLists(lists: CustomList[]): Promise<void> {
     try {
-      const prevStored = await AsyncStorage.getItem(LISTS_STORAGE_KEY).catch(() => null);
-      const prevLists = await this.loadLists();
+      const prevLists = this.cachedLists ?? (await this.loadLists());
       const prevMap = new Map(prevLists.map(l => [l.id, l]));
 
       const currentIds = new Set(lists.map(l => l.id));
       const newlyDeletedIds = prevLists.filter(l => !currentIds.has(l.id)).map(l => l.id);
-      const existingDeletedIds = await loadDeletedIds(LISTS_DELETED_KEY);
-      if (!prevStored && prevLists.length === 0 && lists.length === 0 && existingDeletedIds.length === 0) {
-        return;
+      const existingDeletedIds =
+        this.cachedDeletedIds ?? (await loadDeletedIds(LISTS_DELETED_KEY));
+      this.cachedDeletedIds = existingDeletedIds;
+      if (prevLists.length === 0 && lists.length === 0 && existingDeletedIds.length === 0) {
+        const prevStored = await AsyncStorage.getItem(LISTS_STORAGE_KEY).catch(() => null);
+        if (!prevStored) {
+          return;
+        }
       }
-      const updatedDeletedIds = sanitizeDeletedIds([...existingDeletedIds, ...newlyDeletedIds], 1000);
+      const updatedDeletedIds =
+        newlyDeletedIds.length > 0
+          ? sanitizeDeletedIds([...existingDeletedIds, ...newlyDeletedIds], 1000)
+          : existingDeletedIds;
       if (newlyDeletedIds.length > 0) {
+        this.cachedDeletedIds = updatedDeletedIds;
         await saveDeletedIds(LISTS_DELETED_KEY, updatedDeletedIds);
       }
 
       const now = Date.now();
       const listsWithTimestamps: CustomList[] = lists.slice(0, MAX_LISTS_LIMIT).map(l => {
         const prev = prevMap.get(l.id);
+        if (prev === l) {
+          return l.updatedAt ? l : { ...l, updatedAt: now };
+        }
         if (!prev || JSON.stringify(prev) !== JSON.stringify(l)) {
           return { ...l, updatedAt: now };
         }
         return { ...l, updatedAt: l.updatedAt || now };
       });
 
+      this.cachedLists = listsWithTimestamps;
       const newSerialized = await atomicWriteJson(AsyncStorage, LISTS_STORAGE_KEY, listsWithTimestamps);
 
       const pushGen = this.subscriptionGeneration;
@@ -468,6 +512,7 @@ class MobileListStorage implements IListStorage {
             const combinedDeletedArray = Array.from(combinedDeletedIds);
 
             await saveDeletedIds(LISTS_DELETED_KEY, combinedDeletedArray);
+            this.cachedDeletedIds = combinedDeletedArray;
             if (gen !== this.subscriptionGeneration) return;
 
             const merged = mergeItemsWithTombstones(localLists, validatedRemoteLists, combinedDeletedIds);
@@ -483,6 +528,7 @@ class MobileListStorage implements IListStorage {
               this.isApplyingRemoteUpdate = true;
               try {
                 this.lastPushedHash = mergedSerialized;
+                this.cachedLists = merged;
                 await atomicWriteJson(AsyncStorage, LISTS_STORAGE_KEY, merged);
                 if (gen !== this.subscriptionGeneration) {
                   this.isApplyingRemoteUpdate = false;
@@ -586,7 +632,9 @@ export async function enableCloudSync(): Promise<string> {
 export async function disableCloudSync(): Promise<void> {
   await setCloudSyncEnabled(false);
   (defaultTaskStorage as MobileTaskStorage).detachCloudListener();
+  (defaultTaskStorage as MobileTaskStorage).resetMemoryCache();
   (defaultListStorage as MobileListStorage).detachCloudListener();
+  (defaultListStorage as MobileListStorage).resetMemoryCache();
   defaultFocusStorage.detachCloudListener();
 }
 
@@ -605,7 +653,9 @@ export async function clearAllWorkspaceData(): Promise<void> {
   // so no concurrent save/push/snapshot can resurrect deleted items or regenerate keys.
   await setCloudSyncEnabled(false);
   (defaultTaskStorage as MobileTaskStorage).detachCloudListener();
+  (defaultTaskStorage as MobileTaskStorage).resetMemoryCache();
   (defaultListStorage as MobileListStorage).detachCloudListener();
+  (defaultListStorage as MobileListStorage).resetMemoryCache();
   defaultFocusStorage.detachCloudListener();
 
   const existingKey = await getExistingSyncKey();

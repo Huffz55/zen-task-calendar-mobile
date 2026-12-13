@@ -22,13 +22,18 @@ interface EditTaskModalProps {
   ) => void;
 }
 
-export function EditTaskModal({
+export function EditTaskModal(props: EditTaskModalProps) {
+  if (!props.visible || !props.task) return null;
+  return <EditTaskModalContent {...props} task={props.task} />;
+}
+
+function EditTaskModalContent({
   visible,
   task,
   theme,
   onClose,
   onSave,
-}: EditTaskModalProps) {
+}: Omit<EditTaskModalProps, 'task'> & { task: DailyTask }) {
   const { t } = useTranslation();
 
   return (

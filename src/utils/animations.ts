@@ -1,4 +1,4 @@
-import { LayoutAnimation } from 'react-native';
+import { LayoutAnimation, Platform } from 'react-native';
 import { isReduceMotionEnabled } from '../hooks/useReducedMotion';
 
 export const PRESS_SPRING_CONFIG = {
@@ -10,10 +10,12 @@ export const PRESS_SPRING_CONFIG = {
 
 /**
  * Silky smooth layout animation for list updates, task additions, and deletions.
- * Automatically suppressed when OS Reduce Motion / Remove Animations is enabled.
+ * Automatically suppressed on Android (where global LayoutAnimation triggers
+ * full-tree Fabric passes and frame drops on low/mid-tier & 120Hz devices)
+ * and when OS Reduce Motion / Remove Animations is enabled.
  */
 export function springLayout() {
-  if (isReduceMotionEnabled()) return;
+  if (Platform.OS === 'android' || isReduceMotionEnabled()) return;
   try {
     LayoutAnimation.configureNext({
       duration: 240,
@@ -37,10 +39,10 @@ export function springLayout() {
 
 /**
  * Soft fade/ease layout animation for toggling pills, modals, and disclosures.
- * Automatically suppressed when OS Reduce Motion / Remove Animations is enabled.
+ * Automatically suppressed on Android and when OS Reduce Motion is enabled.
  */
 export function animateLayout() {
-  if (isReduceMotionEnabled()) return;
+  if (Platform.OS === 'android' || isReduceMotionEnabled()) return;
   try {
     LayoutAnimation.configureNext(
       LayoutAnimation.create(

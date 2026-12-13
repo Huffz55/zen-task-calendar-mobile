@@ -20,7 +20,7 @@ import {
 } from '../../hooks/useHaptics';
 import { playBambooTap, playWaterDrop } from '../../services/audio/audioService';
 import { defaultNotificationService } from '../../services/notifications/notificationService';
-import { useApp } from '../../context/AppContext';
+import { useTasksContext, useToastActions } from '../../context/AppContext';
 import { formatMinutesCompact, useTranslation } from '../../i18n';
 import { CloseButton } from '../common/CloseButton';
 import {
@@ -86,7 +86,8 @@ export function TaskFormSheet({
   onFallbackClose,
   onSubmit,
 }: TaskFormSheetProps) {
-  const { customTags, addCustomTag, showToast } = useApp();
+  const { customTags, addCustomTag } = useTasksContext();
+  const { showToast } = useToastActions();
   const { t, language } = useTranslation();
   const sheetClose = useBottomSheetClose();
 

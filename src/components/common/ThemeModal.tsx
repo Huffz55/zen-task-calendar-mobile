@@ -22,8 +22,9 @@ export function ThemeModal({
   onSelectTheme,
   onClose,
 }: ThemeModalProps) {
+  if (!visible) return null;
   return (
-    <SwipeableBottomSheet visible={visible} onClose={onClose} theme={theme} maxHeight="80%">
+    <SwipeableBottomSheet visible onClose={onClose} theme={theme} maxHeight="80%">
       <ThemeModalBody
         currentTheme={currentTheme}
         theme={theme}

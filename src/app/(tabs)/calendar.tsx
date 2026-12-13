@@ -1,13 +1,23 @@
 import { useCallback } from 'react';
-import { useApp } from '../../context/AppContext';
+import {
+  useFocusContext,
+  useModalOverlayActions,
+  useTasksContext,
+  useTheme,
+  useToastActions,
+} from '../../context/AppContext';
 import { CalendarScreen } from '../../screens/CalendarScreen';
 import { useTranslation } from '../../i18n';
 import type { RecurrenceType, Subtask, TaskTag } from '../../types';
 
 export default function CalendarRoute() {
   const { t } = useTranslation();
+  const { theme } = useTheme();
+  const { showToast } = useToastActions();
+  const { setIsThemeModalOpen, setIsSettingsModalOpen, setIsSyncModalOpen } =
+    useModalOverlayActions();
+  const { startTaskFocus } = useFocusContext();
   const {
-    theme,
     customTags,
     selectedDate,
     setSelectedDate,
@@ -17,7 +27,6 @@ export default function CalendarRoute() {
     toggleTaskCompletion,
     selectedDateStr,
     addTask,
-    showToast,
     handleSingleDelete,
     handleInstanceDelete,
     handleFutureDelete,
@@ -25,11 +34,7 @@ export default function CalendarRoute() {
     togglePinTask,
     deferTaskToTomorrow,
     toggleSubtask,
-    startTaskFocus,
-    setIsThemeModalOpen,
-    setIsSettingsModalOpen,
-    setIsSyncModalOpen,
-  } = useApp();
+  } = useTasksContext();
 
   const handleToggleTask = useCallback(
     (id: string) => toggleTaskCompletion(id, selectedDateStr),

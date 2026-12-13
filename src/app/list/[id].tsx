@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -11,32 +11,38 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
-import { useApp } from '../../context/AppContext';
+import { useListsContext, useTheme } from '../../context/AppContext';
 import { Ionicons } from '@expo/vector-icons';
 import { hapticLight, hapticSuccess, hapticWarning } from '../../hooks/useHaptics';
 import { animateLayout } from '../../utils/animations';
 import { computeListBottomPadding } from '../../utils/bottomSheetLayout';
 import { ConfirmActionModal } from '../../components/common/ConfirmActionModal';
+import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 import { useTranslation } from '../../i18n';
 
 export default function ListDetailRoute() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  const { contentMaxWidth, horizontalPadding } = useResponsiveLayout();
   const safeTopPadding = Math.max(insets.top, Platform.OS === 'android' ? 28 : 20) + 6;
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { theme } = useTheme();
   const {
-    theme,
     lists,
     addListItem,
     deleteListItem,
     toggleListItem,
     handleDeleteList,
-  } = useApp();
+  } = useListsContext();
 
   const [newItemText, setNewItemText] = useState('');
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
 
   const list = lists.find(l => l.id === id);
+  const completedCount = useMemo(
+    () => (list ? list.items.filter(i => i.completed).length : 0),
+    [list]
+  );
 
   if (!list) {
     return (
@@ -54,7 +60,6 @@ export default function ListDetailRoute() {
     );
   }
 
-  const completedCount = list.items.filter(i => i.completed).length;
   const totalCount = list.items.length;
   const progressPercent = totalCount > 0 ? (completedCount / totalCount) * 100 : 0;
 
@@ -90,7 +95,14 @@ export default function ListDetailRoute() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       {/* Header Bar */}
-      <View style={[styles.header, { borderBottomColor: theme.border, paddingTop: safeTopPadding }]}>
+      <View style={[styles.headerOuter, { borderBottomColor: theme.border, paddingTop: safeTopPadding }]}>
+        <View
+          style={[
+            styles.header,
+            { paddingHorizontal: horizontalPadding },
+            contentMaxWidth ? { maxWidth: contentMaxWidth } : null,
+          ]}
+        >
         <TouchableOpacity
           style={[styles.headerBtn, { backgroundColor: theme.surfaceElevated, borderColor: theme.border }]}
           onPress={() => {
@@ -122,6 +134,7 @@ export default function ListDetailRoute() {
         >
           <Ionicons name="trash-outline" size={18} color={theme.danger} />
         </TouchableOpacity>
+        </View>
       </View>
 
       {/* Progress Bar */}
@@ -139,7 +152,11 @@ export default function ListDetailRoute() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: safeBottomPadding }]}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingHorizontal: horizontalPadding, paddingBottom: safeBottomPadding },
+          contentMaxWidth ? { maxWidth: contentMaxWidth, width: '100%', alignSelf: 'center' } : null,
+        ]}
       >
         {/* Quick Add Item Bar */}
         <View style={[styles.addBar, { backgroundColor: theme.surface, borderColor: theme.border }]}>
@@ -269,13 +286,18 @@ const styles = StyleSheet.create({
   scrollView: {
     flex: 1,
   },
+  headerOuter: {
+    width: '100%',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
   header: {
+    width: '100%',
+    alignSelf: 'center',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
     paddingBottom: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   headerBtn: {
     width: 36,

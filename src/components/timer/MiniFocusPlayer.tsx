@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ThemeColors } from '../../constants/colors';
 import { hapticLight, hapticSuccess } from '../../hooks/useHaptics';
+import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 import { useTranslation } from '../../i18n';
 
 interface MiniFocusPlayerProps {
@@ -25,6 +26,7 @@ export const MiniFocusPlayer = memo(function MiniFocusPlayer({
   theme,
 }: MiniFocusPlayerProps) {
   const { t } = useTranslation();
+  const { contentMaxWidth } = useResponsiveLayout();
   const minutes = Math.floor(timeLeft / 60);
   const seconds = timeLeft % 60;
   const timeFormatted = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
@@ -35,6 +37,7 @@ export const MiniFocusPlayer = memo(function MiniFocusPlayer({
       <TouchableOpacity
         style={[
           styles.container,
+          contentMaxWidth ? { maxWidth: contentMaxWidth, width: '100%', alignSelf: 'center' } : null,
           {
             backgroundColor: theme.card,
             borderColor: isTimerRunning ? (theme.accent || theme.primary) : theme.border,

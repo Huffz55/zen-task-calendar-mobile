@@ -5,6 +5,7 @@ import { AppToast } from '../../types';
 import { ThemeColors, withAlpha } from '../../constants/colors';
 import { Ionicons } from '@expo/vector-icons';
 import { hapticLight } from '../../hooks/useHaptics';
+import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 import { useTranslation } from '../../i18n';
 
 interface ToastProps {
@@ -17,6 +18,7 @@ interface ToastProps {
 export function Toast({ toast, onDismiss, theme, hasMiniPlayer = false }: ToastProps) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  const { toastMaxWidth } = useResponsiveLayout();
   const [translateY] = useState(() => new Animated.Value(20));
   const [opacity] = useState(() => new Animated.Value(0));
 
@@ -98,6 +100,7 @@ export function Toast({ toast, onDismiss, theme, hasMiniPlayer = false }: ToastP
       <Animated.View
         style={[
           styles.container,
+          toastMaxWidth ? { maxWidth: toastMaxWidth, width: '100%', alignSelf: 'center' } : null,
           {
             backgroundColor: theme.surface,
             borderColor: theme.border,

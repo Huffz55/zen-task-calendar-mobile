@@ -10,7 +10,7 @@ import {
   Linking,
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import { AppToast, CustomTag, DailyTask } from '../../types';
+import { AppToast, CustomTag, DailyTask, Subtask } from '../../types';
 import { ThemeColors } from '../../constants/colors';
 import { resolveTagConfig } from '../../constants/tags';
 import { Ionicons } from '@expo/vector-icons';
@@ -23,6 +23,12 @@ import { SwipeableBottomSheet, useBottomSheetClose } from '../common/SwipeableBo
 import { formatDurationCompact, formatMinutesCompact, useTranslation } from '../../i18n';
 
 const EMPTY_CUSTOM_TAGS: CustomTag[] = [];
+const EMPTY_SUBTASKS: Subtask[] = [];
+const HIT_SLOP_CHECKBOX = { top: 12, bottom: 12, left: 12, right: 12 } as const;
+const HIT_SLOP_BADGE = { top: 12, bottom: 12, left: 6, right: 6 } as const;
+const HIT_SLOP_ACTION = { top: 4, bottom: 4, left: 2, right: 4 } as const;
+const HIT_SLOP_FOCUS = { top: 4, bottom: 4, left: 2, right: 2 } as const;
+const HIT_SLOP_EVEN_4 = { top: 4, bottom: 4, left: 4, right: 4 } as const;
 
 function createTaskSwipeController(panX: Animated.Value) {
   let swipeThreshold: 'left' | 'right' | null = null;
@@ -157,26 +163,11 @@ export const TaskCard = memo(function TaskCard({
     }
   }, [task.title, t]);
 
-  // Entrance, press, and checkmark micro-animations
-  const [enterAnim] = useState(() => new Animated.Value(reducedMotion ? 1 : 0));
+  // Press, swipe, and checkmark micro-animations (no mount spring to keep FlatList scroll smooth)
   const [checkScale] = useState(() => new Animated.Value(1));
   const [cardScale] = useState(() => new Animated.Value(1));
   const [panX] = useState(() => new Animated.Value(0));
   const [swipeController] = useState(() => createTaskSwipeController(panX));
-
-  useEffect(() => {
-    if (reducedMotion) {
-      enterAnim.setValue(1);
-      return;
-    }
-    Animated.spring(enterAnim, {
-      toValue: 1,
-      damping: 22,
-      mass: 0.7,
-      stiffness: 210,
-      useNativeDriver: true,
-    }).start();
-  }, [enterAnim, reducedMotion]);
 
   const triggerCheckBounce = useCallback(() => {
     if (reducedMotion) return;
@@ -212,58 +203,46 @@ export const TaskCard = memo(function TaskCard({
     });
   }, [handleToggleFromGesture, onDelete, swipeController, task]);
 
-  const handleCardPressIn = () => {
+  const handleCardPressIn = useCallback(() => {
     if (!onEdit || reducedMotion) return;
     Animated.spring(cardScale, { toValue: 0.985, ...PRESS_SPRING_CONFIG }).start();
-  };
+  }, [cardScale, onEdit, reducedMotion]);
 
-  const handleCardPressOut = () => {
+  const handleCardPressOut = useCallback(() => {
     if (!onEdit || reducedMotion) return;
     Animated.spring(cardScale, { toValue: 1, ...PRESS_SPRING_CONFIG }).start();
-  };
+  }, [cardScale, onEdit, reducedMotion]);
 
-  const subtasks = task.subtasks || [];
-  const completedSubtasksCount = subtasks.filter(s => s.isCompleted).length;
+  const handleCloseMenu = useCallback(() => {
+    setIsMenuOpen(false);
+  }, []);
+
+  const subtasks = task.subtasks ?? EMPTY_SUBTASKS;
+  const completedSubtasksCount = useMemo(
+    () => subtasks.filter(s => s.isCompleted).length,
+    [subtasks]
+  );
   const subtaskPercent = subtasks.length > 0 ? (completedSubtasksCount / subtasks.length) * 100 : 0;
 
-  // Swipe indicator opacities - only visible while actively swiping
-  const swipeOpacityLeft = panX.interpolate({
-    inputRange: [0, 25, 75],
-    outputRange: [0, 0.6, 1],
-    extrapolate: 'clamp',
-  });
-
-  const swipeOpacityRight = panX.interpolate({
-    inputRange: [-75, -25, 0],
-    outputRange: [1, 0.6, 0],
-    extrapolate: 'clamp',
-  });
-
-  const enterTranslateY = enterAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [-12, 0],
-  });
-
-  const enterScale = enterAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0.96, 1],
-  });
-
-  const enterOpacity = enterAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, 1],
-  });
+  // Swipe indicator opacities - memoized once per card mount
+  const { swipeOpacityLeft, swipeOpacityRight } = useMemo(
+    () => ({
+      swipeOpacityLeft: panX.interpolate({
+        inputRange: [0, 25, 75],
+        outputRange: [0, 0.6, 1],
+        extrapolate: 'clamp',
+      }),
+      swipeOpacityRight: panX.interpolate({
+        inputRange: [-75, -25, 0],
+        outputRange: [1, 0.6, 0],
+        extrapolate: 'clamp',
+      }),
+    }),
+    [panX]
+  );
 
   return (
-    <Animated.View
-      style={[
-        styles.swipeContainer,
-        {
-          opacity: enterOpacity,
-          transform: [{ translateY: enterTranslateY }, { scale: enterScale }],
-        },
-      ]}
-    >
+    <View style={styles.swipeContainer}>
       {/* Background Swipe Indicators (Hidden at rest, reveals on swipe) */}
       <View style={styles.swipeBackground} pointerEvents="none">
         <Animated.View style={[styles.swipeActionLeft, { opacity: swipeOpacityLeft }]}>
@@ -310,7 +289,7 @@ export const TaskCard = memo(function TaskCard({
               ]}
               onPress={() => handleToggleFromGesture('checkbox')}
               activeOpacity={0.7}
-              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+              hitSlop={HIT_SLOP_CHECKBOX}
               accessibilityRole="checkbox"
               accessibilityState={{ checked: task.isCompleted }}
               accessibilityLabel={t(
@@ -365,7 +344,7 @@ export const TaskCard = memo(function TaskCard({
               )}
 
               {task.recurrence !== 'none' && (
-                <View style={[styles.badge, { backgroundColor: theme.surfaceMuted, flexDirection: 'row', alignItems: 'center', gap: 3 }]}>
+                <View style={[styles.badge, styles.badgeInline, { backgroundColor: theme.surfaceMuted }]}>
                   <Ionicons name="repeat-outline" size={10} color={theme.accent || theme.primary} />
                   <Text style={[styles.badgeText, { color: theme.accent || theme.primary }]} numberOfLines={1}>
                     {t(`tasks.recurrence.${task.recurrence}`)}
@@ -375,7 +354,7 @@ export const TaskCard = memo(function TaskCard({
 
               {/* Focus Time Badge */}
               {task.focusedSeconds && task.focusedSeconds > 0 ? (
-                <View style={[styles.badge, { backgroundColor: theme.primaryLight, flexDirection: 'row', alignItems: 'center', gap: 3 }]}>
+                <View style={[styles.badge, styles.badgeInline, { backgroundColor: theme.primaryLight }]}>
                   <Ionicons name="timer-outline" size={10} color={theme.primary} />
                   <Text style={[styles.badgeText, styles.tabularText, { color: theme.primary }]} numberOfLines={1}>
                     {formatDurationCompact(task.focusedSeconds, language)}
@@ -385,7 +364,7 @@ export const TaskCard = memo(function TaskCard({
 
               {/* Estimated Duration Badge */}
               {task.estimatedMinutes && task.estimatedMinutes > 0 ? (
-                <View style={[styles.badge, { backgroundColor: theme.surfaceMuted, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.border, flexDirection: 'row', alignItems: 'center', gap: 3 }]}>
+                <View style={[styles.badge, styles.badgeInline, styles.badgeBordered, { backgroundColor: theme.surfaceMuted, borderColor: theme.border }]}>
                   <Ionicons name="time-outline" size={10} color={theme.textDim} />
                   <Text style={[styles.badgeText, styles.tabularText, { color: theme.textDim }]} numberOfLines={1}>
                     {formatMinutesCompact(task.estimatedMinutes, language)}
@@ -395,7 +374,7 @@ export const TaskCard = memo(function TaskCard({
 
               {/* Reminder Time Badge */}
               {task.reminderTime ? (
-                <View style={[styles.badge, { backgroundColor: theme.surfaceMuted, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.border, flexDirection: 'row', alignItems: 'center', gap: 3 }]}>
+                <View style={[styles.badge, styles.badgeInline, styles.badgeBordered, { backgroundColor: theme.surfaceMuted, borderColor: theme.border }]}>
                   <Ionicons name="notifications-outline" size={10} color={theme.primary} />
                   <Text style={[styles.badgeText, styles.tabularText, { color: theme.textDim }]} numberOfLines={1}>
                     {task.reminderTime}
@@ -408,13 +387,11 @@ export const TaskCard = memo(function TaskCard({
                 <TouchableOpacity
                   style={[
                     styles.badge,
+                    styles.badgeInline,
+                    styles.badgeBordered,
                     {
                       backgroundColor: isNoteExpanded ? theme.primaryLight : theme.surfaceMuted,
-                      borderWidth: StyleSheet.hairlineWidth,
                       borderColor: isNoteExpanded ? theme.primary : theme.border,
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 3,
                     },
                   ]}
                   onPress={(e) => {
@@ -424,7 +401,7 @@ export const TaskCard = memo(function TaskCard({
                     setIsNoteExpanded(prev => !prev);
                   }}
                   activeOpacity={0.7}
-                  hitSlop={{ top: 12, bottom: 12, left: 6, right: 6 }}
+                  hitSlop={HIT_SLOP_BADGE}
                   accessibilityRole="button"
                   accessibilityState={{ expanded: isNoteExpanded }}
                   accessibilityLabel={t('tasks.a11yToggleNote')}
@@ -449,7 +426,7 @@ export const TaskCard = memo(function TaskCard({
               {/* Quick Link Badge */}
               {linkInfo && (
                 <TouchableOpacity
-                  style={[styles.badge, { backgroundColor: theme.primaryLight, borderColor: theme.primary, borderWidth: StyleSheet.hairlineWidth, flexDirection: 'row', alignItems: 'center', gap: 3, maxWidth: 145 }]}
+                  style={[styles.badge, styles.badgeInline, styles.badgeBordered, styles.linkBadge, { backgroundColor: theme.primaryLight, borderColor: theme.primary }]}
                   onPress={(e) => {
                     e.stopPropagation();
                     hapticLight();
@@ -470,12 +447,12 @@ export const TaskCard = memo(function TaskCard({
                     });
                   }}
                   activeOpacity={0.7}
-                  hitSlop={{ top: 12, bottom: 12, left: 6, right: 6 }}
+                  hitSlop={HIT_SLOP_BADGE}
                   accessibilityRole="link"
                   accessibilityLabel={linkInfo.displayLabel}
                 >
                   <Ionicons name="link-outline" size={11} color={theme.primary} />
-                  <Text style={[styles.badgeText, { color: theme.primary, fontWeight: '600', flexShrink: 1 }]} numberOfLines={1} ellipsizeMode="middle">
+                  <Text style={[styles.badgeText, styles.linkBadgeText, { color: theme.primary }]} numberOfLines={1} ellipsizeMode="middle">
                     {linkInfo.displayLabel}
                   </Text>
                 </TouchableOpacity>
@@ -497,7 +474,7 @@ export const TaskCard = memo(function TaskCard({
                     setIsSubtasksExpanded(!isSubtasksExpanded);
                   }}
                   activeOpacity={0.7}
-                  hitSlop={{ top: 12, bottom: 12, left: 6, right: 6 }}
+                  hitSlop={HIT_SLOP_BADGE}
                   accessibilityRole="button"
                   accessibilityState={{ expanded: isSubtasksExpanded }}
                   accessibilityLabel={`${completedSubtasksCount}/${subtasks.length}`}
@@ -543,7 +520,7 @@ export const TaskCard = memo(function TaskCard({
                       hapticSuccess();
                       onStartFocus({ id: task.taskId, title: task.title });
                     }}
-                    hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}
+                    hitSlop={HIT_SLOP_FOCUS}
                     accessibilityRole="button"
                     accessibilityLabel={t('tasks.a11yFocusTask')}
                   >
@@ -558,7 +535,7 @@ export const TaskCard = memo(function TaskCard({
                     hapticLight();
                     setIsMenuOpen(true);
                   }}
-                  hitSlop={{ top: 4, bottom: 4, left: 2, right: 4 }}
+                  hitSlop={HIT_SLOP_ACTION}
                   accessibilityRole="button"
                   accessibilityLabel={t('tasks.a11yTaskOptions')}
                 >
@@ -573,7 +550,7 @@ export const TaskCard = memo(function TaskCard({
                   hapticWarning();
                   onDelete(task);
                 }}
-                hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+                hitSlop={HIT_SLOP_EVEN_4}
                 accessibilityRole="button"
                 accessibilityLabel={t('tasks.a11yDeleteCompleted')}
               >
@@ -583,18 +560,20 @@ export const TaskCard = memo(function TaskCard({
           </View>
         </View>
 
-        {/* Mobile Task Actions Bottom Sheet Modal */}
-        <SwipeableBottomSheet visible={isMenuOpen} onClose={() => setIsMenuOpen(false)} theme={theme} maxHeight="75%">
-          <TaskActionsSheetBody
-            task={task}
-            theme={theme}
-            onTogglePin={onTogglePin}
-            onDeferTask={onDeferTask}
-            onEdit={onEdit}
-            onDelete={onDelete}
-            onImmediateClose={() => setIsMenuOpen(false)}
-          />
-        </SwipeableBottomSheet>
+        {/* Mobile Task Actions Bottom Sheet Modal (Mounted only when open) */}
+        {isMenuOpen && (
+          <SwipeableBottomSheet visible onClose={handleCloseMenu} theme={theme} maxHeight="75%">
+            <TaskActionsSheetBody
+              task={task}
+              theme={theme}
+              onTogglePin={onTogglePin}
+              onDeferTask={onDeferTask}
+              onEdit={onEdit}
+              onDelete={onDelete}
+              onImmediateClose={handleCloseMenu}
+            />
+          </SwipeableBottomSheet>
+        )}
 
         {/* Expandable Note Preview */}
         {isNoteExpanded && hasNote && (
@@ -657,7 +636,7 @@ export const TaskCard = memo(function TaskCard({
           </View>
         )}
       </Animated.View>
-    </Animated.View>
+    </View>
   );
 });
 
@@ -853,6 +832,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 8,
+  },
+  badgeInline: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+  },
+  badgeBordered: {
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  linkBadge: {
+    maxWidth: 145,
+  },
+  linkBadgeText: {
+    fontWeight: '600',
+    flexShrink: 1,
   },
   badgeText: {
     fontSize: 10,

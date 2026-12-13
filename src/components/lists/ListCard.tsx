@@ -1,13 +1,19 @@
-import { memo, useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, TextInput, Animated } from 'react-native';
+import { memo, useCallback, useMemo, useState } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, TextInput } from 'react-native';
 import { CustomList } from '../../types';
 import { ThemeColors } from '../../constants/colors';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { hapticLight, hapticWarning } from '../../hooks/useHaptics';
-import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { animateLayout } from '../../utils/animations';
 import { useTranslation } from '../../i18n';
+
+const HIT_SLOP_HEADER = { top: 6, bottom: 6, left: 4, right: 4 } as const;
+const HIT_SLOP_ACTION = { top: 4, bottom: 4, left: 2, right: 2 } as const;
+const HIT_SLOP_DELETE = { top: 4, bottom: 4, left: 2, right: 4 } as const;
+const HIT_SLOP_CHECKBOX = { top: 14, bottom: 14, left: 14, right: 14 } as const;
+const HIT_SLOP_ITEM_DEL = { top: 4, bottom: 4, left: 4, right: 4 } as const;
+const HIT_SLOP_ADD = { top: 2, bottom: 2, left: 2, right: 2 } as const;
 
 interface ListCardProps {
   list: CustomList;
@@ -31,60 +37,46 @@ export const ListCard = memo(function ListCard({
   onMoveFolder,
 }: ListCardProps) {
   const { t } = useTranslation();
-  const reducedMotion = useReducedMotion();
   const [newItemText, setNewItemText] = useState('');
   const [isExpanded, setIsExpanded] = useState(true);
 
   const totalItems = list.items.length;
-  const completedCount = list.items.filter(i => i.completed).length;
+  const completedCount = useMemo(
+    () => list.items.filter(i => i.completed).length,
+    [list.items]
+  );
   const progress = totalItems > 0 ? completedCount / totalItems : 0;
 
-  const enterAnim = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
-
-  useEffect(() => {
-    if (reducedMotion) {
-      enterAnim.setValue(1);
-      return;
-    }
-    Animated.spring(enterAnim, {
-      toValue: 1,
-      damping: 22,
-      mass: 0.75,
-      stiffness: 200,
-      useNativeDriver: true,
-    }).start();
-  }, [enterAnim, reducedMotion]);
-
-  const handleAddItem = () => {
-    if (!newItemText.trim()) return;
+  const handleAddItem = useCallback(() => {
+    const trimmed = newItemText.trim();
+    if (!trimmed) return;
     hapticLight();
-    onAddItem(list.id, newItemText.trim());
+    onAddItem(list.id, trimmed);
     setNewItemText('');
-  };
+  }, [list.id, newItemText, onAddItem]);
 
-  const handleDeletePress = () => {
+  const handleDeletePress = useCallback(() => {
     hapticWarning();
     if (onRequestDeleteList) {
       onRequestDeleteList(list);
       return;
     }
     onDeleteList(list.id);
-  };
+  }, [list, onDeleteList, onRequestDeleteList]);
 
-  const translateY = enterAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [-10, 0],
-  });
+  const handleToggleExpand = useCallback(() => {
+    hapticLight();
+    animateLayout();
+    setIsExpanded(prev => !prev);
+  }, []);
 
   return (
-    <Animated.View
+    <View
       style={[
         styles.card,
         {
           backgroundColor: theme.card,
           borderColor: theme.border,
-          opacity: enterAnim,
-          transform: [{ translateY }],
         },
       ]}
     >
@@ -92,13 +84,9 @@ export const ListCard = memo(function ListCard({
       <View style={styles.header}>
         <TouchableOpacity
           style={styles.titleRow}
-          onPress={() => {
-            hapticLight();
-            animateLayout();
-            setIsExpanded(!isExpanded);
-          }}
+          onPress={handleToggleExpand}
           activeOpacity={0.7}
-          hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+          hitSlop={HIT_SLOP_HEADER}
         >
           <Ionicons
             name={isExpanded ? 'chevron-down' : 'chevron-forward'}
@@ -122,7 +110,7 @@ export const ListCard = memo(function ListCard({
                 hapticLight();
                 onMoveFolder(list);
               }}
-              hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}
+              hitSlop={HIT_SLOP_ACTION}
               style={styles.actionBtn}
               accessibilityRole="button"
               accessibilityLabel={t('lists.a11yMoveFolder')}
@@ -136,7 +124,7 @@ export const ListCard = memo(function ListCard({
               hapticLight();
               router.push({ pathname: '/list/[id]', params: { id: list.id } });
             }}
-            hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}
+            hitSlop={HIT_SLOP_ACTION}
             style={styles.actionBtn}
             accessibilityRole="button"
             accessibilityLabel={t('lists.a11yOpenList')}
@@ -146,7 +134,7 @@ export const ListCard = memo(function ListCard({
 
           <TouchableOpacity
             onPress={handleDeletePress}
-            hitSlop={{ top: 4, bottom: 4, left: 2, right: 4 }}
+            hitSlop={HIT_SLOP_DELETE}
             style={styles.actionBtn}
             accessibilityRole="button"
             accessibilityLabel={t('lists.a11yDeleteList')}
@@ -200,7 +188,7 @@ export const ListCard = memo(function ListCard({
                   onToggleItem(list.id, item.id);
                 }}
                 activeOpacity={0.7}
-                hitSlop={{ top: 14, bottom: 14, left: 14, right: 14 }}
+                hitSlop={HIT_SLOP_CHECKBOX}
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: item.completed }}
                 accessibilityLabel={item.text}
@@ -226,7 +214,7 @@ export const ListCard = memo(function ListCard({
                   hapticLight();
                   onDeleteItem(list.id, item.id);
                 }}
-                hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+                hitSlop={HIT_SLOP_ITEM_DEL}
                 accessibilityRole="button"
                 accessibilityLabel={t('lists.a11yDeleteItem', { item: item.text })}
               >
@@ -257,7 +245,7 @@ export const ListCard = memo(function ListCard({
               <TouchableOpacity
                 style={[styles.addBtn, { backgroundColor: theme.primary }]}
                 onPress={handleAddItem}
-                hitSlop={{ top: 2, bottom: 2, left: 2, right: 2 }}
+                hitSlop={HIT_SLOP_ADD}
                 accessibilityRole="button"
                 accessibilityLabel={t('lists.a11yAddListItem')}
               >
@@ -267,7 +255,7 @@ export const ListCard = memo(function ListCard({
           </View>
         </View>
       )}
-    </Animated.View>
+    </View>
   );
 });
 

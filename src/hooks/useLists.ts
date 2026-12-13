@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { AppState, type AppStateStatus } from 'react-native';
 import { CustomList, ListItem } from '../types';
 import { IListStorage, defaultListStorage } from '../services/storage/taskStorage';
 import { springLayout } from '../utils/animations';
@@ -7,11 +8,15 @@ import { generateSecureId as generateUniqueId } from '../utils/cryptoRandom';
 export function useLists(storage: IListStorage = defaultListStorage) {
   const [lists, setLists] = useState<CustomList[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
+  const skipNextSaveRef = useRef(true);
+  const pendingSaveRef = useRef<CustomList[] | null>(null);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     let mounted = true;
     storage.loadLists().then(loaded => {
       if (mounted) {
+        skipNextSaveRef.current = true;
         setLists(loaded);
         setIsLoaded(true);
       }
@@ -20,15 +25,56 @@ export function useLists(storage: IListStorage = defaultListStorage) {
   }, [storage]);
 
   useEffect(() => {
-    if (isLoaded) {
-      storage.saveLists(lists);
+    if (!isLoaded) return;
+    if (skipNextSaveRef.current) {
+      skipNextSaveRef.current = false;
+      return;
     }
+
+    pendingSaveRef.current = lists;
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current);
+    }
+    saveTimerRef.current = setTimeout(() => {
+      saveTimerRef.current = null;
+      const toSave = pendingSaveRef.current;
+      pendingSaveRef.current = null;
+      if (toSave !== null) {
+        void storage.saveLists(toSave);
+      }
+    }, 180);
   }, [lists, isLoaded, storage]);
+
+  useEffect(() => {
+    const flushPendingSave = () => {
+      if (saveTimerRef.current) {
+        clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+      const toSave = pendingSaveRef.current;
+      if (toSave !== null) {
+        pendingSaveRef.current = null;
+        void storage.saveLists(toSave);
+      }
+    };
+
+    const subscription = AppState.addEventListener('change', (nextState: AppStateStatus) => {
+      if (nextState !== 'active') {
+        flushPendingSave();
+      }
+    });
+
+    return () => {
+      subscription.remove();
+      flushPendingSave();
+    };
+  }, [storage]);
 
   // Real-time cloud subscription
   useEffect(() => {
     if (storage.subscribeLists) {
       const unsubscribe = storage.subscribeLists((remoteLists) => {
+        skipNextSaveRef.current = true;
         setLists(remoteLists);
       });
       return unsubscribe;

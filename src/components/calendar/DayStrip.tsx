@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-nati
 import { format, addDays, subDays, parseISO } from 'date-fns';
 import { ThemeColors } from '../../constants/colors';
 import { hapticSelection } from '../../hooks/useHaptics';
+import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 import { useTranslation } from '../../i18n';
 
 interface DayStripProps {
@@ -23,6 +24,7 @@ export const DayStrip = memo(function DayStrip({
   theme,
 }: DayStripProps) {
   const { language, dateLocale } = useTranslation();
+  const { contentMaxWidth, horizontalPadding } = useResponsiveLayout();
   const scrollRef = useRef<ScrollView | null>(null);
   const resolvedTodayStr = todayStr ?? format(new Date(), 'yyyy-MM-dd');
   const selectedStr = format(selectedDate, 'yyyy-MM-dd');
@@ -51,12 +53,17 @@ export const DayStrip = memo(function DayStrip({
   }, [days, selectedStr]);
 
   return (
-    <View style={styles.container}>
+    <View
+      style={[
+        styles.container,
+        contentMaxWidth ? { maxWidth: contentMaxWidth, width: '100%', alignSelf: 'center' } : null,
+      ]}
+    >
       <ScrollView
         ref={scrollRef}
         horizontal
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingHorizontal: horizontalPadding }]}
       >
         {days.map(item => {
           const isSelected = item.dateStr === selectedStr;

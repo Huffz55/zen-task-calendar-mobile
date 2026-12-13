@@ -1,14 +1,24 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Appearance, View, StyleSheet } from 'react-native';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { Appearance, StatusBar, View, StyleSheet } from 'react-native';
 import { Stack, usePathname } from 'expo-router';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
 import { Ionicons } from '@expo/vector-icons';
 
-import { AppProvider, useApp } from '../context/AppContext';
+import {
+  AppProvider,
+  useFocusContext,
+  useListsContext,
+  useModalOverlayActions,
+  useModalOverlayState,
+  useSettingsContext,
+  useTasksContext,
+  useTheme,
+  useToastActions,
+  useToastState,
+} from '../context/AppContext';
 import { ErrorBoundary } from '../components/common/ErrorBoundary';
 import { ModalPortalHost, ModalPortalProvider } from '../components/common/ModalPortal';
 import { Toast } from '../components/common/Toast';
@@ -22,12 +32,35 @@ try {
   // Ignore if native splash controller is unavailable (e.g., web or older host)
 }
 
-function RootLayoutContent() {
+/**
+ * Isolated toast consumer so showing/dismissing toasts never re-renders the navigation tree.
+ */
+const ToastSlot = memo(function ToastSlot() {
+  const { theme } = useTheme();
+  const toast = useToastState();
+  const { dismissToast } = useToastActions();
+  const { hasActiveTimerSession } = useFocusContext();
+  const pathname = usePathname();
+
+  const isMiniPlayerVisible =
+    hasActiveTimerSession && !pathname.includes('/focus') && !pathname.includes('/list/');
+
+  return (
+    <Toast
+      toast={toast}
+      onDismiss={dismissToast}
+      theme={theme}
+      hasMiniPlayer={isMiniPlayerVisible}
+    />
+  );
+});
+
+/**
+ * Mounted only while SettingsModal is open so tasks/lists mutations never re-render root overlays at rest.
+ */
+const SettingsModalSlot = memo(function SettingsModalSlot() {
+  const { theme, autoNightShift, toggleAutoNightShift } = useTheme();
   const {
-    theme,
-    currentThemeKey,
-    setTheme,
-    isHydrated,
     morningBriefingEnabled,
     eveningReviewEnabled,
     morningTime,
@@ -36,25 +69,91 @@ function RootLayoutContent() {
     toggleEveningReview,
     updateMorningTime,
     updateEveningTime,
-    isThemeModalOpen,
-    setIsThemeModalOpen,
-    isSettingsModalOpen,
-    setIsSettingsModalOpen,
-    isSyncModalOpen,
-    setIsSyncModalOpen,
     handleExportBackup,
     handleImportBackup,
     handleClearAllData,
-    tasks,
-    lists,
-    autoNightShift,
-    toggleAutoNightShift,
-    toast,
-    showToast,
-    dismissToast,
-    hasActiveTimerSession,
-  } = useApp();
-  const pathname = usePathname();
+  } = useSettingsContext();
+  const { tasks } = useTasksContext();
+  const { lists } = useListsContext();
+  const { setIsSettingsModalOpen, setIsThemeModalOpen } = useModalOverlayActions();
+  const { showToast } = useToastActions();
+
+  const handleClose = useCallback(() => setIsSettingsModalOpen(false), [setIsSettingsModalOpen]);
+  const handleOpenTheme = useCallback(() => setIsThemeModalOpen(true), [setIsThemeModalOpen]);
+  const handleSettingsToast = useCallback(
+    (msg: string, type: 'success' | 'info' | 'warning' | 'error' | 'undo' = 'info') =>
+      showToast({ message: msg, type }),
+    [showToast]
+  );
+
+  return (
+    <SettingsModal
+      visible
+      theme={theme}
+      totalTasks={tasks.length}
+      totalLists={lists.length}
+      tasks={tasks}
+      autoNightShift={autoNightShift}
+      onToggleAutoNightShift={toggleAutoNightShift}
+      morningBriefingEnabled={morningBriefingEnabled}
+      eveningReviewEnabled={eveningReviewEnabled}
+      morningTime={morningTime}
+      eveningTime={eveningTime}
+      onToggleMorningBriefing={toggleMorningBriefing}
+      onToggleEveningReview={toggleEveningReview}
+      onChangeMorningTime={updateMorningTime}
+      onChangeEveningTime={updateEveningTime}
+      onClose={handleClose}
+      onOpenThemeModal={handleOpenTheme}
+      onExportBackup={handleExportBackup}
+      onImportBackup={handleImportBackup}
+      onClearAllData={handleClearAllData}
+      onShowToast={handleSettingsToast}
+    />
+  );
+});
+
+/**
+ * Isolated root modal host so opening/closing Theme, Sync, or Settings never re-renders tabs.
+ */
+const RootModalOverlays = memo(function RootModalOverlays() {
+  const { theme, currentThemeKey, setTheme } = useTheme();
+  const { isThemeModalOpen, isSettingsModalOpen, isSyncModalOpen } = useModalOverlayState();
+  const { setIsThemeModalOpen, setIsSyncModalOpen } = useModalOverlayActions();
+  const { showToast } = useToastActions();
+
+  const handleCloseTheme = useCallback(() => setIsThemeModalOpen(false), [setIsThemeModalOpen]);
+  const handleCloseSync = useCallback(() => setIsSyncModalOpen(false), [setIsSyncModalOpen]);
+
+  return (
+    <>
+      {isThemeModalOpen && (
+        <ThemeModal
+          visible
+          currentTheme={currentThemeKey}
+          theme={theme}
+          onSelectTheme={setTheme}
+          onClose={handleCloseTheme}
+        />
+      )}
+
+      {isSyncModalOpen && (
+        <SyncModal
+          visible
+          theme={theme}
+          onClose={handleCloseSync}
+          onShowToast={showToast}
+        />
+      )}
+
+      {isSettingsModalOpen && <SettingsModalSlot />}
+    </>
+  );
+});
+
+function RootLayoutContent() {
+  const { theme } = useTheme();
+  const { isHydrated } = useSettingsContext();
 
   const [fontsLoaded, fontError] = useFonts(Ionicons.font);
   const [splashTimedOut, setSplashTimedOut] = useState(false);
@@ -95,15 +194,18 @@ function RootLayoutContent() {
     }
   }, [theme.background, theme.isDark]);
 
-  const isMiniPlayerVisible = hasActiveTimerSession && !pathname.includes('/focus') && !pathname.includes('/list/');
-
   if (!isAppReady) {
     return <View style={[styles.root, { backgroundColor: theme.background }]} />;
   }
 
   return (
     <View style={[styles.root, { backgroundColor: theme.background }]} onLayout={hideSplashIfReady}>
-      <StatusBar style={theme.isDark ? 'light' : 'dark'} animated />
+      <StatusBar
+        barStyle={theme.isDark ? 'light-content' : 'dark-content'}
+        backgroundColor="transparent"
+        translucent
+        animated
+      />
 
       <Stack
         screenOptions={{
@@ -127,55 +229,11 @@ function RootLayoutContent() {
       {/* Root LIFO Modal & Bottom Sheet Portal Host */}
       <ModalPortalHost />
 
-      {/* Floating Toast Notification */}
-      <Toast
-        toast={toast}
-        onDismiss={dismissToast}
-        theme={theme}
-        hasMiniPlayer={isMiniPlayerVisible}
-      />
+      {/* Isolated Floating Toast Notification */}
+      <ToastSlot />
 
-      {/* Color Palette Theme Modal */}
-      <ThemeModal
-        visible={isThemeModalOpen}
-        currentTheme={currentThemeKey}
-        theme={theme}
-        onSelectTheme={setTheme}
-        onClose={() => setIsThemeModalOpen(false)}
-      />
-
-      {/* Cloud Sync Modal */}
-      <SyncModal
-        visible={isSyncModalOpen}
-        theme={theme}
-        onClose={() => setIsSyncModalOpen(false)}
-        onShowToast={showToast}
-      />
-
-      {/* Backup & Settings Modal */}
-      <SettingsModal
-        visible={isSettingsModalOpen}
-        theme={theme}
-        totalTasks={tasks.length}
-        totalLists={lists.length}
-        tasks={tasks}
-        autoNightShift={autoNightShift}
-        onToggleAutoNightShift={toggleAutoNightShift}
-        morningBriefingEnabled={morningBriefingEnabled}
-        eveningReviewEnabled={eveningReviewEnabled}
-        morningTime={morningTime}
-        eveningTime={eveningTime}
-        onToggleMorningBriefing={toggleMorningBriefing}
-        onToggleEveningReview={toggleEveningReview}
-        onChangeMorningTime={updateMorningTime}
-        onChangeEveningTime={updateEveningTime}
-        onClose={() => setIsSettingsModalOpen(false)}
-        onOpenThemeModal={() => setIsThemeModalOpen(true)}
-        onExportBackup={handleExportBackup}
-        onImportBackup={handleImportBackup}
-        onClearAllData={handleClearAllData}
-        onShowToast={(msg, type = 'info') => showToast({ message: msg, type })}
-      />
+      {/* Isolated Root Modal Overlays (Theme, Sync, Settings) */}
+      <RootModalOverlays />
     </View>
   );
 }

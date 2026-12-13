@@ -104,6 +104,7 @@
       ],
       "./plugins/withPlayStoreSecurity",
       "./plugins/withDisableForceDark",
+      "./plugins/withAndroidStatusBarCutout",
       "expo-localization"
     ],
     "extra": {

@@ -1,12 +1,20 @@
 import { useCallback } from 'react';
-import { useApp } from '../../context/AppContext';
+import {
+  useListsContext,
+  useModalOverlayActions,
+  useTheme,
+  useToastActions,
+} from '../../context/AppContext';
 import { ListsScreen } from '../../screens/ListsScreen';
 import { useTranslation } from '../../i18n';
 
 export default function ListsRoute() {
   const { t } = useTranslation();
+  const { theme } = useTheme();
+  const { showToast } = useToastActions();
+  const { setIsThemeModalOpen, setIsSettingsModalOpen, setIsSyncModalOpen } =
+    useModalOverlayActions();
   const {
-    theme,
     lists,
     unscheduledTasks,
     toggleTaskCompletion,
@@ -21,11 +29,7 @@ export default function ListsRoute() {
     addListItem,
     deleteListItem,
     toggleListItem,
-    showToast,
-    setIsThemeModalOpen,
-    setIsSettingsModalOpen,
-    setIsSyncModalOpen,
-  } = useApp();
+  } = useListsContext();
 
   const handleAddList = useCallback(
     (title: string, folder?: string) => {

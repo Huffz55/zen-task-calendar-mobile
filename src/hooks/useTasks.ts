@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { AppState, type AppStateStatus } from 'react-native';
 import type { Task, DailyTask, RecurrenceType, TaskTag, Subtask } from '../types';
 import { parseISO, isValid, subDays, addDays, format } from 'date-fns';
 import { ITaskStorage, defaultTaskStorage } from '../services/storage/taskStorage';
@@ -10,12 +11,16 @@ import { isValidTimeString } from '../services/validation/validator';
 export function useTasks(storage: ITaskStorage = defaultTaskStorage, todayStr?: string) {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
+  const skipNextSaveRef = useRef(true);
+  const pendingSaveRef = useRef<Task[] | null>(null);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Initial load from AsyncStorage
   useEffect(() => {
     let mounted = true;
     storage.loadTasks().then(loaded => {
       if (mounted) {
+        skipNextSaveRef.current = true;
         setTasks(loaded);
         setIsLoaded(true);
       }
@@ -23,17 +28,58 @@ export function useTasks(storage: ITaskStorage = defaultTaskStorage, todayStr?: 
     return () => { mounted = false; };
   }, [storage]);
 
-  // Persist to storage whenever tasks change (after initial load)
+  // Debounced persistence (180ms) with immediate flush on background/unmount
   useEffect(() => {
-    if (isLoaded) {
-      storage.saveTasks(tasks);
+    if (!isLoaded) return;
+    if (skipNextSaveRef.current) {
+      skipNextSaveRef.current = false;
+      return;
     }
+
+    pendingSaveRef.current = tasks;
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current);
+    }
+    saveTimerRef.current = setTimeout(() => {
+      saveTimerRef.current = null;
+      const toSave = pendingSaveRef.current;
+      pendingSaveRef.current = null;
+      if (toSave !== null) {
+        void storage.saveTasks(toSave);
+      }
+    }, 180);
   }, [tasks, isLoaded, storage]);
+
+  useEffect(() => {
+    const flushPendingSave = () => {
+      if (saveTimerRef.current) {
+        clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+      const toSave = pendingSaveRef.current;
+      if (toSave !== null) {
+        pendingSaveRef.current = null;
+        void storage.saveTasks(toSave);
+      }
+    };
+
+    const subscription = AppState.addEventListener('change', (nextState: AppStateStatus) => {
+      if (nextState !== 'active') {
+        flushPendingSave();
+      }
+    });
+
+    return () => {
+      subscription.remove();
+      flushPendingSave();
+    };
+  }, [storage]);
 
   // Real-time cloud subscription
   useEffect(() => {
     if (storage.subscribeTasks) {
       const unsubscribe = storage.subscribeTasks((remoteTasks) => {
+        skipNextSaveRef.current = true;
         setTasks(remoteTasks);
       });
       return unsubscribe;

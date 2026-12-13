@@ -24,7 +24,12 @@ interface AddTaskModalProps {
   ) => void;
 }
 
-export function AddTaskModal({
+export function AddTaskModal(props: AddTaskModalProps) {
+  if (!props.visible) return null;
+  return <AddTaskModalContent {...props} />;
+}
+
+function AddTaskModalContent({
   visible,
   selectedDateStr,
   theme,

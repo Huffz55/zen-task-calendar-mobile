@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  FlatList,
   View,
   Text,
   StyleSheet,
-  ScrollView,
   TouchableOpacity,
   TextInput,
   KeyboardAvoidingView,
   Platform,
+  type ListRenderItemInfo,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -26,6 +27,7 @@ import { hapticLight, hapticSelection, hapticWarning } from '../hooks/useHaptics
 import { animateLayout } from '../utils/animations';
 import { computeListBottomPadding } from '../utils/bottomSheetLayout';
 import { useSwipeTabNavigation } from '../hooks/useSwipeTabNavigation';
+import { useResponsiveLayout } from '../hooks/useResponsiveLayout';
 import { useTranslation } from '../i18n';
 
 interface ListsScreenProps {
@@ -73,6 +75,7 @@ export function ListsScreen({
 }: ListsScreenProps) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  const { isTablet, contentMaxWidth, horizontalPadding } = useResponsiveLayout();
   const listBottomPadding = computeListBottomPadding({
     bottomInset: insets.bottom,
     hasFab: false,
@@ -134,6 +137,16 @@ export function ListsScreen({
     return Array.from(set);
   }, [savedFolders, lists]);
 
+  const folderCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const l of lists) {
+      if (l.folder) {
+        map.set(l.folder, (map.get(l.folder) ?? 0) + 1);
+      }
+    }
+    return map;
+  }, [lists]);
+
   const filteredLists = useMemo(() => {
     if (selectedFolder === 'ALL') return lists;
     return lists.filter(l => l.folder === selectedFolder);
@@ -169,6 +182,33 @@ export function ListsScreen({
   const handleRequestDeleteList = useCallback((list: CustomList) => {
     setListToDelete(list);
   }, []);
+
+  const keyExtractor = useCallback((item: CustomList) => item.id, []);
+
+  const renderListItem = useCallback(
+    ({ item }: ListRenderItemInfo<CustomList>) => (
+      <ListCard
+        list={item}
+        theme={theme}
+        onToggleItem={onToggleItem}
+        onAddItem={onAddItem}
+        onDeleteItem={onDeleteItem}
+        onDeleteList={onDeleteList}
+        onRequestDeleteList={handleRequestDeleteList}
+        onMoveFolder={onUpdateListFolder ? handleMoveFolderRequest : undefined}
+      />
+    ),
+    [
+      theme,
+      onToggleItem,
+      onAddItem,
+      onDeleteItem,
+      onDeleteList,
+      handleRequestDeleteList,
+      onUpdateListFolder,
+      handleMoveFolderRequest,
+    ]
+  );
 
   const handleDeleteFolderConfirmed = useCallback(
     (folderName: string, mode: 'folder-only' | 'with-lists') => {
@@ -287,281 +327,280 @@ export function ListsScreen({
         title={t('lists.title')}
       />
 
-      <ScrollView
+      <FlatList
         style={styles.scrollView}
+        data={filteredLists}
+        keyExtractor={keyExtractor}
+        renderItem={renderListItem}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
+        initialNumToRender={6}
+        maxToRenderPerBatch={4}
+        windowSize={5}
+        updateCellsBatchingPeriod={50}
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingBottom: listBottomPadding },
+          { paddingHorizontal: horizontalPadding, paddingBottom: listBottomPadding },
+          contentMaxWidth ? { maxWidth: contentMaxWidth, width: '100%', alignSelf: 'center' } : null,
         ]}
-      >
-        {/* Folders Grid */}
-        <View style={styles.foldersSection}>
-          <View style={styles.foldersGrid}>
-            <TouchableOpacity
-              style={[
-                styles.folderCard,
-                {
-                  backgroundColor: selectedFolder === 'ALL' ? theme.primaryLight : theme.surface,
-                  borderColor: selectedFolder === 'ALL' ? theme.primary : theme.border,
-                },
-              ]}
-              onPress={() => {
-                hapticSelection();
-                animateLayout();
-                setSelectedFolder('ALL');
-              }}
-              activeOpacity={0.75}
-              accessibilityRole="button"
-              accessibilityState={{ selected: selectedFolder === 'ALL' }}
-            >
-              <View style={styles.folderTopRow}>
-                <Ionicons
-                  name="layers-outline"
-                  size={18}
-                  color={selectedFolder === 'ALL' ? theme.primary : theme.textMuted}
-                />
-                <Text
-                  style={[
-                    styles.folderCount,
-                    { color: selectedFolder === 'ALL' ? theme.primary : theme.textDim },
-                  ]}
-                  maxFontSizeMultiplier={1.35}
-                >
-                  {lists.length}
-                </Text>
-              </View>
-              <Text
-                style={[
-                  styles.folderName,
-                  { color: selectedFolder === 'ALL' ? theme.primary : theme.text },
-                ]}
-                numberOfLines={1}
-                ellipsizeMode="tail"
-                maxFontSizeMultiplier={1.35}
-              >
-                {t('common.all')}
-              </Text>
-            </TouchableOpacity>
-
-            {allFolders.map(folder => {
-              const count = lists.filter(l => l.folder === folder).length;
-              const isActive = selectedFolder === folder;
-              return (
+        ListHeaderComponent={
+          <>
+            {/* Folders Grid */}
+            <View style={styles.foldersSection}>
+              <View style={styles.foldersGrid}>
                 <TouchableOpacity
-                  key={folder}
                   style={[
                     styles.folderCard,
+                    isTablet ? styles.folderCardTablet : null,
                     {
-                      backgroundColor: isActive ? theme.primaryLight : theme.surface,
-                      borderColor: isActive ? theme.primary : theme.border,
+                      backgroundColor: selectedFolder === 'ALL' ? theme.primaryLight : theme.surface,
+                      borderColor: selectedFolder === 'ALL' ? theme.primary : theme.border,
                     },
                   ]}
                   onPress={() => {
                     hapticSelection();
                     animateLayout();
-                    setSelectedFolder(isActive ? 'ALL' : folder);
+                    setSelectedFolder('ALL');
                   }}
-                  onLongPress={() => {
-                    hapticWarning();
-                    setFolderToDelete(folder);
-                  }}
-                  delayLongPress={380}
                   activeOpacity={0.75}
                   accessibilityRole="button"
-                  accessibilityState={{ selected: isActive }}
+                  accessibilityState={{ selected: selectedFolder === 'ALL' }}
                 >
                   <View style={styles.folderTopRow}>
                     <Ionicons
-                      name={isActive ? 'folder-open' : 'folder-outline'}
+                      name="layers-outline"
                       size={18}
-                      color={isActive ? theme.primary : theme.textMuted}
+                      color={selectedFolder === 'ALL' ? theme.primary : theme.textMuted}
                     />
                     <Text
                       style={[
                         styles.folderCount,
-                        { color: isActive ? theme.primary : theme.textDim },
+                        { color: selectedFolder === 'ALL' ? theme.primary : theme.textDim },
                       ]}
                       maxFontSizeMultiplier={1.35}
                     >
-                      {count}
+                      {lists.length}
                     </Text>
                   </View>
-                  <View style={styles.folderBottomRow}>
-                    <Text
-                      style={[
-                        styles.folderName,
-                        styles.folderNameFlex,
-                        { color: isActive ? theme.primary : theme.text },
-                      ]}
-                      numberOfLines={1}
-                      ellipsizeMode="tail"
-                      maxFontSizeMultiplier={1.35}
-                    >
-                      {folder}
-                    </Text>
-                    {isActive && (
-                      <TouchableOpacity
-                        style={styles.folderInlineDeleteBtn}
-                        onPress={e => {
-                          e.stopPropagation();
-                          hapticWarning();
-                          setFolderToDelete(folder);
-                        }}
-                        hitSlop={{ top: 10, bottom: 10, left: 8, right: 10 }}
-                        accessibilityRole="button"
-                        accessibilityLabel={t('lists.a11yDeleteFolder', { folder })}
-                      >
-                        <Ionicons name="trash-outline" size={14} color={theme.textDim} />
-                      </TouchableOpacity>
-                    )}
-                  </View>
+                  <Text
+                    style={[
+                      styles.folderName,
+                      { color: selectedFolder === 'ALL' ? theme.primary : theme.text },
+                    ]}
+                    numberOfLines={1}
+                    ellipsizeMode="tail"
+                    maxFontSizeMultiplier={1.35}
+                  >
+                    {t('common.all')}
+                  </Text>
                 </TouchableOpacity>
-              );
-            })}
 
+                {allFolders.map(folder => {
+                  const count = folderCounts.get(folder) ?? 0;
+                  const isActive = selectedFolder === folder;
+                  return (
+                    <TouchableOpacity
+                      key={folder}
+                      style={[
+                        styles.folderCard,
+                        isTablet ? styles.folderCardTablet : null,
+                        {
+                          backgroundColor: isActive ? theme.primaryLight : theme.surface,
+                          borderColor: isActive ? theme.primary : theme.border,
+                        },
+                      ]}
+                      onPress={() => {
+                        hapticSelection();
+                        animateLayout();
+                        setSelectedFolder(isActive ? 'ALL' : folder);
+                      }}
+                      onLongPress={() => {
+                        hapticWarning();
+                        setFolderToDelete(folder);
+                      }}
+                      delayLongPress={380}
+                      activeOpacity={0.75}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: isActive }}
+                    >
+                      <View style={styles.folderTopRow}>
+                        <Ionicons
+                          name={isActive ? 'folder-open' : 'folder-outline'}
+                          size={18}
+                          color={isActive ? theme.primary : theme.textMuted}
+                        />
+                        <Text
+                          style={[
+                            styles.folderCount,
+                            { color: isActive ? theme.primary : theme.textDim },
+                          ]}
+                          maxFontSizeMultiplier={1.35}
+                        >
+                          {count}
+                        </Text>
+                      </View>
+                      <View style={styles.folderBottomRow}>
+                        <Text
+                          style={[
+                            styles.folderName,
+                            styles.folderNameFlex,
+                            { color: isActive ? theme.primary : theme.text },
+                          ]}
+                          numberOfLines={1}
+                          ellipsizeMode="tail"
+                          maxFontSizeMultiplier={1.35}
+                        >
+                          {folder}
+                        </Text>
+                        {isActive && (
+                          <TouchableOpacity
+                            style={styles.folderInlineDeleteBtn}
+                            onPress={e => {
+                              e.stopPropagation();
+                              hapticWarning();
+                              setFolderToDelete(folder);
+                            }}
+                            hitSlop={{ top: 10, bottom: 10, left: 8, right: 10 }}
+                            accessibilityRole="button"
+                            accessibilityLabel={t('lists.a11yDeleteFolder', { folder })}
+                          >
+                            <Ionicons name="trash-outline" size={14} color={theme.textDim} />
+                          </TouchableOpacity>
+                        )}
+                      </View>
+                    </TouchableOpacity>
+                  );
+                })}
+
+                <TouchableOpacity
+                  style={[
+                    styles.folderCard,
+                    isTablet ? styles.folderCardTablet : null,
+                    styles.newFolderCard,
+                    { backgroundColor: theme.surfaceMuted, borderColor: theme.border },
+                  ]}
+                  onPress={() => {
+                    hapticLight();
+                    setIsAddFolderOpen(true);
+                  }}
+                  activeOpacity={0.75}
+                  accessibilityRole="button"
+                >
+                  <Ionicons name="add-circle-outline" size={18} color={theme.primary} />
+                  <Text style={[styles.folderName, { color: theme.primary }]} numberOfLines={1} maxFontSizeMultiplier={1.45}>
+                    {t('lists.folderButton')}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            {/* Top Add List Button */}
             <TouchableOpacity
-              style={[
-                styles.folderCard,
-                styles.newFolderCard,
-                { backgroundColor: theme.surfaceMuted, borderColor: theme.border },
-              ]}
+              style={[styles.newListBar, { backgroundColor: theme.surface, borderColor: theme.border }]}
               onPress={() => {
                 hapticLight();
-                setIsAddFolderOpen(true);
+                setIsAddListOpen(true);
               }}
               activeOpacity={0.75}
               accessibilityRole="button"
             >
-              <Ionicons name="add-circle-outline" size={18} color={theme.primary} />
-              <Text style={[styles.folderName, { color: theme.primary }]} numberOfLines={1} maxFontSizeMultiplier={1.45}>
-                {t('lists.folderButton')}
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* Top Add List Button */}
-        <TouchableOpacity
-          style={[styles.newListBar, { backgroundColor: theme.surface, borderColor: theme.border }]}
-          onPress={() => {
-            hapticLight();
-            setIsAddListOpen(true);
-          }}
-          activeOpacity={0.75}
-          accessibilityRole="button"
-        >
-          <View style={styles.newListLeft}>
-            <View style={[styles.plusCircle, { backgroundColor: theme.primaryLight }]}>
-              <Ionicons name="add" size={20} color={theme.primary} />
-            </View>
-            <Text style={[styles.newListText, { color: theme.text }]}>{t('lists.newList')}</Text>
-          </View>
-          <Ionicons name="chevron-forward" size={16} color={theme.textDim} />
-        </TouchableOpacity>
-
-        {/* Lists Container */}
-        {filteredLists.length > 0 || (selectedFolder === 'ALL' && unscheduledTasks.length > 0) ? (
-          <>
-            {filteredLists.map(list => (
-              <ListCard
-                key={list.id}
-                list={list}
-                theme={theme}
-                onToggleItem={onToggleItem}
-                onAddItem={onAddItem}
-                onDeleteItem={onDeleteItem}
-                onDeleteList={onDeleteList}
-                onRequestDeleteList={handleRequestDeleteList}
-                onMoveFolder={onUpdateListFolder ? handleMoveFolderRequest : undefined}
-              />
-            ))}
-
-            {selectedFolder === 'ALL' && unscheduledTasks.length > 0 && (
-              <View style={[styles.unscheduledCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
-                <View style={styles.unscheduledHeader}>
-                  <Ionicons name="albums-outline" size={17} color={theme.primary} />
-                  <Text style={[styles.unscheduledTitle, { color: theme.text }]} numberOfLines={1}>
-                    {t('lists.unscheduledTasksTitle')}
-                  </Text>
-                  <View style={[styles.unscheduledBadge, { backgroundColor: theme.surfaceMuted }]}>
-                    <Text style={[styles.unscheduledCount, { color: theme.textDim }]}>
-                      {unscheduledTasks.length}
-                    </Text>
-                  </View>
+              <View style={styles.newListLeft}>
+                <View style={[styles.plusCircle, { backgroundColor: theme.primaryLight }]}>
+                  <Ionicons name="add" size={20} color={theme.primary} />
                 </View>
-                <View style={styles.unscheduledList}>
-                  {unscheduledTasks.map(task => {
-                    const isCompleted = Array.isArray(task.completedDates) && task.completedDates.includes(task.date);
-                    return (
-                      <View key={task.id} style={styles.unscheduledRow}>
-                        <TouchableOpacity
-                          style={[
-                            styles.unscheduledCheckbox,
-                            {
-                              borderColor: isCompleted ? theme.primary : theme.textDim,
-                              backgroundColor: isCompleted ? theme.primary : 'transparent',
-                            },
-                          ]}
-                          onPress={() => {
-                            hapticLight();
-                            onToggleUnscheduledTask?.(task.id, task.date);
-                          }}
-                          activeOpacity={0.7}
-                          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-                          accessibilityRole="checkbox"
-                          accessibilityState={{ checked: isCompleted }}
-                          accessibilityLabel={task.title}
-                        >
-                          {isCompleted && <Ionicons name="checkmark" size={12} color={theme.onPrimary} />}
-                        </TouchableOpacity>
-                        <Text
-                          style={[
-                            styles.unscheduledText,
-                            {
-                              color: isCompleted ? theme.textDim : theme.text,
-                              textDecorationLine: isCompleted ? 'line-through' : 'none',
-                            },
-                          ]}
-                        >
-                          {task.title}
-                        </Text>
-                        {onDeleteUnscheduledTask && (
-                          <TouchableOpacity
-                            style={styles.unscheduledDeleteBtn}
-                            onPress={() => {
-                              hapticLight();
-                              onDeleteUnscheduledTask(task.id);
-                            }}
-                            hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
-                            accessibilityRole="button"
-                            accessibilityLabel={t('lists.a11yDeleteItem', { item: task.title })}
-                          >
-                            <Ionicons name="close" size={16} color={theme.textDim} />
-                          </TouchableOpacity>
-                        )}
-                      </View>
-                    );
-                  })}
+                <Text style={[styles.newListText, { color: theme.text }]}>{t('lists.newList')}</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={16} color={theme.textDim} />
+            </TouchableOpacity>
+          </>
+        }
+        ListEmptyComponent={
+          selectedFolder === 'ALL' && unscheduledTasks.length > 0 ? null : (
+            <View style={styles.emptyContainer}>
+              <View style={[styles.emptyIconCircle, { backgroundColor: theme.primaryLight }]}>
+                <Ionicons name="list-outline" size={26} color={theme.primary} />
+              </View>
+              <Text style={[styles.emptyTitle, { color: theme.text }]}>
+                {selectedFolder === 'ALL'
+                  ? t('lists.emptyAll')
+                  : t('lists.emptyFolder', { folder: selectedFolder })}
+              </Text>
+            </View>
+          )
+        }
+        ListFooterComponent={
+          selectedFolder === 'ALL' && unscheduledTasks.length > 0 ? (
+            <View style={[styles.unscheduledCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+              <View style={styles.unscheduledHeader}>
+                <Ionicons name="albums-outline" size={17} color={theme.primary} />
+                <Text style={[styles.unscheduledTitle, { color: theme.text }]} numberOfLines={1}>
+                  {t('lists.unscheduledTasksTitle')}
+                </Text>
+                <View style={[styles.unscheduledBadge, { backgroundColor: theme.surfaceMuted }]}>
+                  <Text style={[styles.unscheduledCount, { color: theme.textDim }]}>
+                    {unscheduledTasks.length}
+                  </Text>
                 </View>
               </View>
-            )}
-          </>
-        ) : (
-          <View style={styles.emptyContainer}>
-            <View style={[styles.emptyIconCircle, { backgroundColor: theme.primaryLight }]}>
-              <Ionicons name="list-outline" size={26} color={theme.primary} />
+              <View style={styles.unscheduledList}>
+                {unscheduledTasks.map(task => {
+                  const isCompleted = Array.isArray(task.completedDates) && task.completedDates.includes(task.date);
+                  return (
+                    <View key={task.id} style={styles.unscheduledRow}>
+                      <TouchableOpacity
+                        style={[
+                          styles.unscheduledCheckbox,
+                          {
+                            borderColor: isCompleted ? theme.primary : theme.textDim,
+                            backgroundColor: isCompleted ? theme.primary : 'transparent',
+                          },
+                        ]}
+                        onPress={() => {
+                          hapticLight();
+                          onToggleUnscheduledTask?.(task.id, task.date);
+                        }}
+                        activeOpacity={0.7}
+                        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                        accessibilityRole="checkbox"
+                        accessibilityState={{ checked: isCompleted }}
+                        accessibilityLabel={task.title}
+                      >
+                        {isCompleted && <Ionicons name="checkmark" size={12} color={theme.onPrimary} />}
+                      </TouchableOpacity>
+                      <Text
+                        style={[
+                          styles.unscheduledText,
+                          {
+                            color: isCompleted ? theme.textDim : theme.text,
+                            textDecorationLine: isCompleted ? 'line-through' : 'none',
+                          },
+                        ]}
+                      >
+                        {task.title}
+                      </Text>
+                      {onDeleteUnscheduledTask && (
+                        <TouchableOpacity
+                          style={styles.unscheduledDeleteBtn}
+                          onPress={() => {
+                            hapticLight();
+                            onDeleteUnscheduledTask(task.id);
+                          }}
+                          hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+                          accessibilityRole="button"
+                          accessibilityLabel={t('lists.a11yDeleteItem', { item: task.title })}
+                        >
+                          <Ionicons name="close" size={16} color={theme.textDim} />
+                        </TouchableOpacity>
+                      )}
+                    </View>
+                  );
+                })}
+              </View>
             </View>
-            <Text style={[styles.emptyTitle, { color: theme.text }]}>
-              {selectedFolder === 'ALL'
-                ? t('lists.emptyAll')
-                : t('lists.emptyFolder', { folder: selectedFolder })}
-            </Text>
-          </View>
-        )}
-      </ScrollView>
+          ) : null
+        }
+      />
 
       {/* Add List Modal */}
       <AddListModal
@@ -820,6 +859,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     gap: 6,
+  },
+  folderCardTablet: {
+    width: '23.5%',
   },
   newFolderCard: {
     alignItems: 'center',

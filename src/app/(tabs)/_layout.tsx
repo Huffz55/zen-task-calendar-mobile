@@ -1,7 +1,7 @@
 import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { Easing, Keyboard, Platform, View } from 'react-native';
 import { Tabs } from 'expo-router';
-import { useApp, useTimer } from '../../context/AppContext';
+import { useFocusContext, useTheme, useTimer } from '../../context/AppContext';
 import { BottomNav } from '../../components/common/BottomNav';
 import { MiniFocusPlayer } from '../../components/timer/MiniFocusPlayer';
 import { MobileTab } from '../../types';
@@ -68,7 +68,8 @@ const MiniFocusPlayerSlot = memo(function MiniFocusPlayerSlot({
   isFocusTab: boolean;
   onOpenFocus: () => void;
 }) {
-  const { theme, activeFocusTask } = useApp();
+  const { theme } = useTheme();
+  const { activeFocusTask } = useFocusContext();
   const { timeLeft, initialTime, isTimerRunning, toggleTimer } = useTimer();
 
   const shouldShowMiniPlayer =
@@ -90,7 +91,7 @@ const MiniFocusPlayerSlot = memo(function MiniFocusPlayerSlot({
 });
 
 const TabsFooter = memo(function TabsFooter({ state, navigation }: CustomTabBarProps) {
-  const { theme } = useApp();
+  const { theme } = useTheme();
   const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
 
   // Hide bottom tab bar on Android while soft keyboard is open so inline inputs stay uncluttered
@@ -135,13 +136,13 @@ const TabsFooter = memo(function TabsFooter({ state, navigation }: CustomTabBarP
 });
 
 export default function TabsLayout() {
-  const { theme } = useApp();
+  const { theme } = useTheme();
   const { t } = useTranslation();
 
   const screenOptions = useMemo<TabsScreenOptions>(
     () => ({
       headerShown: false,
-      lazy: false,
+      lazy: true,
       transitionSpec: TAB_TRANSITION_SPEC,
       sceneStyleInterpolator: TAB_SCENE_INTERPOLATOR,
       tabBarStyle: {

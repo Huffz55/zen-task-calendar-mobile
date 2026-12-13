@@ -1,13 +1,29 @@
 import { useCallback } from 'react';
-import { useApp } from '../../context/AppContext';
+import {
+  useFocusContext,
+  useModalOverlayActions,
+  useModalOverlayState,
+  useTasksContext,
+  useTheme,
+  useToastActions,
+} from '../../context/AppContext';
 import { TodayScreen } from '../../screens/TodayScreen';
 import { useTranslation } from '../../i18n';
 import type { RecurrenceType, Subtask, TaskTag } from '../../types';
 
 export default function TodayRoute() {
   const { t } = useTranslation();
+  const { theme } = useTheme();
+  const { showToast } = useToastActions();
+  const { isEveningReviewOpen } = useModalOverlayState();
   const {
-    theme,
+    setIsThemeModalOpen,
+    setIsSettingsModalOpen,
+    setIsSyncModalOpen,
+    setIsEveningReviewOpen,
+  } = useModalOverlayActions();
+  const { startTaskFocus, focusStats } = useFocusContext();
+  const {
     currentDayTasks,
     customTags,
     selectedDate,
@@ -17,7 +33,6 @@ export default function TodayRoute() {
     toggleTaskCompletion,
     selectedDateStr,
     addTask,
-    showToast,
     handleSingleDelete,
     handleInstanceDelete,
     handleFutureDelete,
@@ -25,16 +40,9 @@ export default function TodayRoute() {
     togglePinTask,
     deferTaskToTomorrow,
     toggleSubtask,
-    startTaskFocus,
-    setIsThemeModalOpen,
-    setIsSettingsModalOpen,
-    setIsSyncModalOpen,
-    isEveningReviewOpen,
-    setIsEveningReviewOpen,
-    focusStats,
     overdueCount,
     handleRollover,
-  } = useApp();
+  } = useTasksContext();
 
   const handleToggleTask = useCallback(
     (id: string) => toggleTaskCompletion(id, selectedDateStr),

@@ -38,9 +38,10 @@ interface SyncModalProps {
 }
 
 export function SyncModal({ visible, theme, onClose, onShowToast }: SyncModalProps) {
+  if (!visible) return null;
   return (
-    <SwipeableBottomSheet visible={visible} onClose={onClose} theme={theme} maxHeight="90%" useKeyboardAvoiding>
-      <SyncModalBody visible={visible} theme={theme} onShowToast={onShowToast} />
+    <SwipeableBottomSheet visible onClose={onClose} theme={theme} maxHeight="90%" useKeyboardAvoiding>
+      <SyncModalBody visible theme={theme} onShowToast={onShowToast} />
     </SwipeableBottomSheet>
   );
 }

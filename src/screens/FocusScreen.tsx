@@ -14,6 +14,7 @@ import { hapticLight } from '../hooks/useHaptics';
 import { animateLayout } from '../utils/animations';
 import { computeListBottomPadding } from '../utils/bottomSheetLayout';
 import { useSwipeTabNavigation } from '../hooks/useSwipeTabNavigation';
+import { useResponsiveLayout } from '../hooks/useResponsiveLayout';
 import { formatDurationCompact, useTranslation } from '../i18n';
 
 interface FocusScreenProps {
@@ -72,6 +73,7 @@ export function FocusScreen({
 }: FocusScreenProps) {
   const { t, language } = useTranslation();
   const insets = useSafeAreaInsets();
+  const { focusMaxWidth } = useResponsiveLayout();
   const listBottomPadding = computeListBottomPadding({
     bottomInset: insets.bottom,
     hasFab: false,
@@ -95,6 +97,7 @@ export function FocusScreen({
         contentContainerStyle={[
           styles.scrollContent,
           { paddingBottom: listBottomPadding },
+          focusMaxWidth ? { maxWidth: focusMaxWidth, width: '100%', alignSelf: 'center' } : null,
         ]}
       >
         {/* Linked Focus Target Banner */}
@@ -428,7 +431,6 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   completeTaskBtnText: {
-    color: '#ffffff',
     fontSize: 12,
     fontWeight: '700',
   },

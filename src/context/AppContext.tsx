@@ -7,6 +7,7 @@ import { router } from 'expo-router';
 import { AppTheme, AppToast, Task, CustomList, CustomTag, BuiltinTaskTag, TaskTag, RecurrenceType, DailyTask, Subtask } from '../types';
 import { TAGS, normalizeTagId } from '../constants/tags';
 import { THEMES, ThemeColors } from '../constants/colors';
+import { createTaskCountLookup } from '../utils/taskSchedule';
 import { defaultTaskStorage, THEME_STORAGE_KEY, CUSTOM_TAGS_STORAGE_KEY, clearAllWorkspaceData } from '../services/storage/taskStorage';
 import { defaultNotificationService } from '../services/notifications/notificationService';
 import {
@@ -176,8 +177,122 @@ interface TimerContextValue {
   clearCompletedSession: () => void;
 }
 
+interface ThemeContextValue {
+  theme: ThemeColors;
+  currentThemeKey: AppTheme;
+  setTheme: (theme: AppTheme) => void;
+  autoNightShift: boolean;
+  toggleAutoNightShift: (enabled: boolean) => void;
+}
+
+interface ToastActionsContextValue {
+  showToast: (t: AppToast) => void;
+  dismissToast: () => void;
+}
+
+interface ModalOverlayStateContextValue {
+  isThemeModalOpen: boolean;
+  isSettingsModalOpen: boolean;
+  isSyncModalOpen: boolean;
+  isEveningReviewOpen: boolean;
+  isZenBreathingOpen: boolean;
+}
+
+interface ModalOverlayActionsContextValue {
+  setIsThemeModalOpen: (open: boolean) => void;
+  setIsSettingsModalOpen: (open: boolean) => void;
+  setIsSyncModalOpen: (open: boolean) => void;
+  setIsEveningReviewOpen: (open: boolean) => void;
+  setIsZenBreathingOpen: (open: boolean) => void;
+}
+
+interface FocusContextValue {
+  focusStats: {
+    totalFocusSeconds: number;
+    totalSessionsCount: number;
+    todayFocusSeconds: number;
+    weeklyDays: DayFocusStat[];
+    maxDaySeconds: number;
+    heatmapDays?: HeatmapDay[];
+  };
+  activeFocusTask: { id: string; title: string } | null;
+  setActiveFocusTask: (task: { id: string; title: string } | null) => void;
+  startTaskFocus: (task: { id: string; title: string }) => void;
+  isFocusedTaskCompletedToday: boolean;
+  canCompleteFocusTask: boolean;
+  completeActiveFocusTask: () => void;
+  dismissFocusTaskCompletion: () => void;
+  hasActiveTimerSession: boolean;
+}
+
+interface ListsContextValue {
+  lists: CustomList[];
+  workspaceResetCount: number;
+  unscheduledTasks: Task[];
+  addList: (title: string, folder?: string) => CustomList | undefined;
+  updateListFolder: (listId: string, folder?: string) => void;
+  removeFolderFromLists: (folderName: string) => void;
+  deleteListsByFolder: (folderName: string) => void;
+  restoreLists: (listsToRestore: CustomList[]) => void;
+  addListItem: (listId: string, text: string) => void;
+  deleteListItem: (listId: string, itemId: string) => void;
+  toggleListItem: (listId: string, itemId: string) => void;
+  handleDeleteList: (listId: string) => void;
+  toggleTaskCompletion: (taskId: string, dateStr: string) => void;
+  handleSingleDelete: (taskId: string) => void;
+}
+
+interface TasksContextValue {
+  tasks: Task[];
+  currentDayTasks: DailyTask[];
+  currentStreak: number;
+  overdueCount: number;
+  selectedDate: Date;
+  setSelectedDate: (date: Date) => void;
+  selectedDateStr: string;
+  todayStr: string;
+  customTags: CustomTag[];
+  addCustomTag: (label: string, color: string) => TaskTag | null;
+  addTask: AppContextValue['addTask'];
+  toggleTaskCompletion: AppContextValue['toggleTaskCompletion'];
+  togglePinTask: AppContextValue['togglePinTask'];
+  deferTaskToTomorrow: AppContextValue['deferTaskToTomorrow'];
+  toggleSubtask: AppContextValue['toggleSubtask'];
+  getTasksForDate: AppContextValue['getTasksForDate'];
+  getTaskCountForDate: AppContextValue['getTaskCountForDate'];
+  handleSingleDelete: AppContextValue['handleSingleDelete'];
+  handleInstanceDelete: AppContextValue['handleInstanceDelete'];
+  handleFutureDelete: AppContextValue['handleFutureDelete'];
+  handleEditTask: AppContextValue['handleEditTask'];
+  handleRollover: AppContextValue['handleRollover'];
+}
+
+interface SettingsContextValue {
+  isHydrated: boolean;
+  morningBriefingEnabled: boolean;
+  eveningReviewEnabled: boolean;
+  morningTime: string;
+  eveningTime: string;
+  toggleMorningBriefing: (enabled: boolean) => Promise<boolean>;
+  toggleEveningReview: (enabled: boolean) => Promise<boolean>;
+  updateMorningTime: (timeStr: string) => Promise<void>;
+  updateEveningTime: (timeStr: string) => Promise<void>;
+  handleExportBackup: (mode?: ExportDeliveryMode) => Promise<ExportResult>;
+  handleImportBackup: () => Promise<void>;
+  handleClearAllData: () => Promise<void>;
+}
+
 const AppContext = createContext<AppContextValue | null>(null);
 const TimerContext = createContext<TimerContextValue | null>(null);
+const ThemeContext = createContext<ThemeContextValue | null>(null);
+const ToastStateContext = createContext<AppToast | null>(null);
+const ToastActionsContext = createContext<ToastActionsContextValue | null>(null);
+const ModalOverlayStateContext = createContext<ModalOverlayStateContextValue | null>(null);
+const ModalOverlayActionsContext = createContext<ModalOverlayActionsContextValue | null>(null);
+const FocusContext = createContext<FocusContextValue | null>(null);
+const ListsContext = createContext<ListsContextValue | null>(null);
+const TasksContext = createContext<TasksContextValue | null>(null);
+const SettingsContext = createContext<SettingsContextValue | null>(null);
 
 const AUTO_NIGHT_STORAGE_KEY = '@noteapp_auto_night_shift';
 
@@ -403,6 +518,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [isZenBreathingOpen, setIsZenBreathingOpen] = useState(false);
   const [hasActiveTimerSession, setHasActiveTimerSession] = useState(false);
 
+  // Refs for latest collections so action callbacks keep stable identities across mutations
+  const tasksRef = useRef<Task[]>(tasks);
+  const listsRef = useRef<CustomList[]>(lists);
+  const activeFocusTaskRef = useRef(activeFocusTask);
+
+  useEffect(() => {
+    tasksRef.current = tasks;
+  }, [tasks]);
+
+  useEffect(() => {
+    listsRef.current = lists;
+  }, [lists]);
+
+  useEffect(() => {
+    activeFocusTaskRef.current = activeFocusTask;
+  }, [activeFocusTask]);
+
   // Legacy unscheduled (isInbox) tasks preserved from older backups or storage
   const unscheduledTasks = useMemo(
     () => tasks.filter(t => t.isInbox && !t.isArchived),
@@ -528,12 +660,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const completeActiveFocusTask = useCallback(() => {
-    if (!activeFocusTask) return;
-    const match = tasks.find(t => t.id === activeFocusTask.id);
+    const currentFocus = activeFocusTaskRef.current;
+    if (!currentFocus) return;
+    const match = tasksRef.current.find(t => t.id === currentFocus.id);
     if (!match) return;
     const completedList = Array.isArray(match.completedDates) ? match.completedDates : [];
     if (!completedList.includes(todayStr)) {
-      toggleTaskCompletion(activeFocusTask.id, todayStr);
+      toggleTaskCompletion(currentFocus.id, todayStr);
       playBambooTap();
       hapticSuccess();
     }
@@ -541,9 +674,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     showToast({
       type: 'success',
       title: translate(language, 'focus.taskMarkedDone'),
-      message: activeFocusTask.title,
+      message: currentFocus.title,
     });
-  }, [activeFocusTask, tasks, todayStr, toggleTaskCompletion, showToast, language]);
+  }, [todayStr, toggleTaskCompletion, showToast, language]);
 
   const isHydrated = isPrefsLoaded && isTasksLoaded && isListsLoaded && isFocusLoaded;
 
@@ -685,7 +818,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const handleSingleDelete = useCallback(
     (taskId: string) => {
-      const taskToDelete = tasks.find(t => t.id === taskId);
+      const taskToDelete = tasksRef.current.find(t => t.id === taskId);
       if (taskToDelete) {
         hapticWarning();
         deleteTask(taskId);
@@ -699,12 +832,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
         });
       }
     },
-    [tasks, deleteTask, restoreTask, language, showToast]
+    [deleteTask, restoreTask, language, showToast]
   );
 
   const handleInstanceDelete = useCallback(
     (taskId: string, dateStr: string) => {
-      const taskToModify = tasks.find(t => t.id === taskId);
+      const taskToModify = tasksRef.current.find(t => t.id === taskId);
       if (taskToModify) {
         hapticWarning();
         deleteTaskInstance(taskId, dateStr);
@@ -717,12 +850,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
         });
       }
     },
-    [tasks, deleteTaskInstance, restoreTask, language, showToast]
+    [deleteTaskInstance, restoreTask, language, showToast]
   );
 
   const handleFutureDelete = useCallback(
     (taskId: string, dateStr: string) => {
-      const taskToModify = tasks.find(t => t.id === taskId);
+      const taskToModify = tasksRef.current.find(t => t.id === taskId);
       if (taskToModify) {
         hapticWarning();
         deleteTaskFuture(taskId, dateStr);
@@ -735,7 +868,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         });
       }
     },
-    [tasks, deleteTaskFuture, restoreTask, language, showToast]
+    [deleteTaskFuture, restoreTask, language, showToast]
   );
 
   const handleEditTask = useCallback(
@@ -762,7 +895,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const handleDeleteList = useCallback(
     (listId: string) => {
-      const listToDelete = lists.find(l => l.id === listId);
+      const listToDelete = listsRef.current.find(l => l.id === listId);
       if (listToDelete) {
         hapticWarning();
         deleteList(listId);
@@ -775,7 +908,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         });
       }
     },
-    [lists, deleteList, restoreList, language, showToast]
+    [deleteList, restoreList, language, showToast]
   );
 
   const handleRollover = useCallback(() => {
@@ -797,15 +930,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const handleExportBackup = useCallback(
     async (mode: ExportDeliveryMode = 'share'): Promise<ExportResult> => {
       try {
-        const result = await defaultBackupService.exportBackup(tasks, lists, mode);
+        const currentTasks = tasksRef.current;
+        const currentLists = listsRef.current;
+        const result = await defaultBackupService.exportBackup(currentTasks, currentLists, mode);
         if (result === 'saved') {
           hapticSuccess();
           showToast({
             type: 'success',
             title: translate(language, 'toasts.exportSavedTitle'),
             message: translate(language, 'toasts.backupSavedMessage', {
-              tasks: tasks.length,
-              lists: lists.length,
+              tasks: currentTasks.length,
+              lists: currentLists.length,
             }),
           });
         }
@@ -819,7 +954,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         return 'cancelled';
       }
     },
-    [tasks, lists, language, showToast]
+    [language, showToast]
   );
 
   const handleImportBackup = useCallback(async () => {
@@ -884,11 +1019,193 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, [clearAllTasks, clearAllLists, clearAllSessions, language, showToast]);
 
-  const getTaskCountForDate = useCallback(
-    (dateStr: string) => {
-      return getTasksForDate(dateStr).length;
-    },
-    [getTasksForDate]
+  const getTaskCountForDate = useMemo(
+    () => createTaskCountLookup(tasks),
+    [tasks]
+  );
+
+  const themeContextValue = useMemo<ThemeContextValue>(
+    () => ({
+      theme,
+      currentThemeKey,
+      setTheme: handleSelectTheme,
+      autoNightShift,
+      toggleAutoNightShift,
+    }),
+    [theme, currentThemeKey, handleSelectTheme, autoNightShift, toggleAutoNightShift]
+  );
+
+  const toastActionsValue = useMemo<ToastActionsContextValue>(
+    () => ({ showToast, dismissToast }),
+    [showToast, dismissToast]
+  );
+
+  const modalOverlayStateValue = useMemo<ModalOverlayStateContextValue>(
+    () => ({
+      isThemeModalOpen,
+      isSettingsModalOpen,
+      isSyncModalOpen,
+      isEveningReviewOpen,
+      isZenBreathingOpen,
+    }),
+    [
+      isThemeModalOpen,
+      isSettingsModalOpen,
+      isSyncModalOpen,
+      isEveningReviewOpen,
+      isZenBreathingOpen,
+    ]
+  );
+
+  const modalOverlayActionsValue = useMemo<ModalOverlayActionsContextValue>(
+    () => ({
+      setIsThemeModalOpen,
+      setIsSettingsModalOpen,
+      setIsSyncModalOpen,
+      setIsEveningReviewOpen,
+      setIsZenBreathingOpen,
+    }),
+    []
+  );
+
+  const focusContextValue = useMemo<FocusContextValue>(
+    () => ({
+      focusStats,
+      activeFocusTask,
+      setActiveFocusTask,
+      startTaskFocus,
+      isFocusedTaskCompletedToday,
+      canCompleteFocusTask,
+      completeActiveFocusTask,
+      dismissFocusTaskCompletion,
+      hasActiveTimerSession,
+    }),
+    [
+      focusStats,
+      activeFocusTask,
+      startTaskFocus,
+      isFocusedTaskCompletedToday,
+      canCompleteFocusTask,
+      completeActiveFocusTask,
+      dismissFocusTaskCompletion,
+      hasActiveTimerSession,
+    ]
+  );
+
+  const listsContextValue = useMemo<ListsContextValue>(
+    () => ({
+      lists,
+      workspaceResetCount,
+      unscheduledTasks,
+      addList,
+      updateListFolder,
+      removeFolderFromLists,
+      deleteListsByFolder,
+      restoreLists,
+      addListItem,
+      deleteListItem,
+      toggleListItem,
+      handleDeleteList,
+      toggleTaskCompletion,
+      handleSingleDelete,
+    }),
+    [
+      lists,
+      workspaceResetCount,
+      unscheduledTasks,
+      addList,
+      updateListFolder,
+      removeFolderFromLists,
+      deleteListsByFolder,
+      restoreLists,
+      addListItem,
+      deleteListItem,
+      toggleListItem,
+      handleDeleteList,
+      toggleTaskCompletion,
+      handleSingleDelete,
+    ]
+  );
+
+  const tasksContextValue = useMemo<TasksContextValue>(
+    () => ({
+      tasks,
+      currentDayTasks,
+      currentStreak,
+      overdueCount,
+      selectedDate,
+      setSelectedDate,
+      selectedDateStr,
+      todayStr,
+      customTags,
+      addCustomTag,
+      addTask,
+      toggleTaskCompletion,
+      togglePinTask,
+      deferTaskToTomorrow,
+      toggleSubtask,
+      getTasksForDate,
+      getTaskCountForDate,
+      handleSingleDelete,
+      handleInstanceDelete,
+      handleFutureDelete,
+      handleEditTask,
+      handleRollover,
+    }),
+    [
+      tasks,
+      currentDayTasks,
+      currentStreak,
+      overdueCount,
+      selectedDate,
+      selectedDateStr,
+      todayStr,
+      customTags,
+      addCustomTag,
+      addTask,
+      toggleTaskCompletion,
+      togglePinTask,
+      deferTaskToTomorrow,
+      toggleSubtask,
+      getTasksForDate,
+      getTaskCountForDate,
+      handleSingleDelete,
+      handleInstanceDelete,
+      handleFutureDelete,
+      handleEditTask,
+      handleRollover,
+    ]
+  );
+
+  const settingsContextValue = useMemo<SettingsContextValue>(
+    () => ({
+      isHydrated,
+      morningBriefingEnabled,
+      eveningReviewEnabled,
+      morningTime,
+      eveningTime,
+      toggleMorningBriefing,
+      toggleEveningReview,
+      updateMorningTime,
+      updateEveningTime,
+      handleExportBackup,
+      handleImportBackup,
+      handleClearAllData,
+    }),
+    [
+      isHydrated,
+      morningBriefingEnabled,
+      eveningReviewEnabled,
+      morningTime,
+      eveningTime,
+      toggleMorningBriefing,
+      toggleEveningReview,
+      updateMorningTime,
+      updateEveningTime,
+      handleExportBackup,
+      handleImportBackup,
+      handleClearAllData,
+    ]
   );
 
   const languageContextValue = useMemo(
@@ -1050,18 +1367,36 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   return (
     <LanguageContext.Provider value={languageContextValue}>
-      <AppContext.Provider value={appValue}>
-        <TimerProvider
-          onTimerComplete={handleTimerComplete}
-          onFinishTooShort={handleTimerFinishTooShort}
-          onActiveSessionChange={setHasActiveTimerSession}
-          activeFocusTask={activeFocusTask}
-          onRestoreFocusTask={setActiveFocusTask}
-          resetSignal={workspaceResetCount}
-        >
-          {children}
-        </TimerProvider>
-      </AppContext.Provider>
+      <ThemeContext.Provider value={themeContextValue}>
+        <ToastActionsContext.Provider value={toastActionsValue}>
+          <ToastStateContext.Provider value={toast}>
+            <ModalOverlayActionsContext.Provider value={modalOverlayActionsValue}>
+              <ModalOverlayStateContext.Provider value={modalOverlayStateValue}>
+                <SettingsContext.Provider value={settingsContextValue}>
+                  <TasksContext.Provider value={tasksContextValue}>
+                    <ListsContext.Provider value={listsContextValue}>
+                      <FocusContext.Provider value={focusContextValue}>
+                        <AppContext.Provider value={appValue}>
+                          <TimerProvider
+                            onTimerComplete={handleTimerComplete}
+                            onFinishTooShort={handleTimerFinishTooShort}
+                            onActiveSessionChange={setHasActiveTimerSession}
+                            activeFocusTask={activeFocusTask}
+                            onRestoreFocusTask={setActiveFocusTask}
+                            resetSignal={workspaceResetCount}
+                          >
+                            {children}
+                          </TimerProvider>
+                        </AppContext.Provider>
+                      </FocusContext.Provider>
+                    </ListsContext.Provider>
+                  </TasksContext.Provider>
+                </SettingsContext.Provider>
+              </ModalOverlayStateContext.Provider>
+            </ModalOverlayActionsContext.Provider>
+          </ToastStateContext.Provider>
+        </ToastActionsContext.Provider>
+      </ThemeContext.Provider>
     </LanguageContext.Provider>
   );
 }
@@ -1145,6 +1480,74 @@ export function useTimer(): TimerContextValue {
   const context = useContext(TimerContext);
   if (!context) {
     throw new Error('useTimer must be used within an AppProvider');
+  }
+  return context;
+}
+
+export function useTheme(): ThemeContextValue {
+  const context = useContext(ThemeContext);
+  if (!context) {
+    throw new Error('useTheme must be used within an AppProvider');
+  }
+  return context;
+}
+
+export function useToastState(): AppToast | null {
+  return useContext(ToastStateContext);
+}
+
+export function useToastActions(): ToastActionsContextValue {
+  const context = useContext(ToastActionsContext);
+  if (!context) {
+    throw new Error('useToastActions must be used within an AppProvider');
+  }
+  return context;
+}
+
+export function useModalOverlayState(): ModalOverlayStateContextValue {
+  const context = useContext(ModalOverlayStateContext);
+  if (!context) {
+    throw new Error('useModalOverlayState must be used within an AppProvider');
+  }
+  return context;
+}
+
+export function useModalOverlayActions(): ModalOverlayActionsContextValue {
+  const context = useContext(ModalOverlayActionsContext);
+  if (!context) {
+    throw new Error('useModalOverlayActions must be used within an AppProvider');
+  }
+  return context;
+}
+
+export function useFocusContext(): FocusContextValue {
+  const context = useContext(FocusContext);
+  if (!context) {
+    throw new Error('useFocusContext must be used within an AppProvider');
+  }
+  return context;
+}
+
+export function useListsContext(): ListsContextValue {
+  const context = useContext(ListsContext);
+  if (!context) {
+    throw new Error('useListsContext must be used within an AppProvider');
+  }
+  return context;
+}
+
+export function useTasksContext(): TasksContextValue {
+  const context = useContext(TasksContext);
+  if (!context) {
+    throw new Error('useTasksContext must be used within an AppProvider');
+  }
+  return context;
+}
+
+export function useSettingsContext(): SettingsContextValue {
+  const context = useContext(SettingsContext);
+  if (!context) {
+    throw new Error('useSettingsContext must be used within an AppProvider');
   }
   return context;
 }
